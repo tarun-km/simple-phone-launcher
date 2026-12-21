@@ -93,7 +93,10 @@ fun HomeScreen(
     // Text sizes come from the person's profile, already large and measured to fit, so the phone's
     // own font setting is not applied a second time here. Carer screens do follow it.
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+    // A tablet is read from further away (on a shelf, as a day clock), so everything grows with it.
+    val smallest = LocalConfiguration.current.smallestScreenWidthDp
+    val zoom = if (controller.interactive && smallest >= 600) (smallest / 440f).coerceAtMost(2.2f) else 1f
+    CompositionLocalProvider(LocalDensity provides Density(density.density * zoom, 1f)) {
         Box(Modifier.fillMaxSize().background(c.canvas).deadTaps(controller.interactive, controller::onDeadTap)) {
             BoxWithConstraints(Modifier.fillMaxSize().then(if (controller.interactive) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)) {
                 val tiles = config.visibleTiles(spec)

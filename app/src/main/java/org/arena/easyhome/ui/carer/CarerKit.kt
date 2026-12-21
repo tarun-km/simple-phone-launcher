@@ -169,7 +169,7 @@ fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = LocalEasyColors.current
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(56.dp), shape = RoundedCornerShape(28.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(containerColor = c.badge, contentColor = c.onBadge),
     ) {
         if (icon != null) {
@@ -184,7 +184,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = LocalEasyColors.current
     OutlinedButton(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(56.dp), shape = RoundedCornerShape(28.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 56.dp), shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.5.dp, c.ink), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink),
     ) {
         if (icon != null) {

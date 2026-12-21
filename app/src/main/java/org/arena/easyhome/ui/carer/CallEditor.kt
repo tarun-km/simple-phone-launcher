@@ -52,8 +52,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.arena.easyhome.MainActivity
 import org.arena.easyhome.R
 import org.arena.easyhome.core.config.PhoneNumbers
@@ -103,10 +105,13 @@ fun CallEditor(activity: MainActivity, initial: TileConfig, onDismiss: () -> Uni
     fun stopRecording() {
         if (!recording) return
         recording = false
-        voices.stopRecording()?.let { new ->
-            if (voice != initial.voice) voices.delete(voice)
-            voice = new
-            voices.play(new)
+        // Closing the file can take a moment on a slow phone; the button must not freeze meanwhile.
+        scope.launch {
+            withContext(Dispatchers.IO) { voices.stopRecording() }?.let { new ->
+                if (voice != initial.voice) voices.delete(voice)
+                voice = new
+                voices.play(new)
+            }
         }
     }
 

@@ -313,7 +313,7 @@
     <string name="home_yes">EasyHome is the home screen</string>
     <string name="home_no">EasyHome is not the home screen yet</string>
     <string name="home_explain">As the home screen, the Home button always comes back here.</string>
-    <string name="home_make">Make EasyHome the home screen</string>
+    <string name="home_make">Make it the home screen</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_detail">Useful on a charger as a day clock. Uses more battery.</string>
     <string name="strong_title">Strong lock</string>

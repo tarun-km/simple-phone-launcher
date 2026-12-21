@@ -304,11 +304,11 @@ Why the scores, briefly:
 - Device-owner references: Android's dedicated-devices docs, Test DPC (Apache-2.0), Headwind MDM (Apache-2.0).
 
 **Avoid**
-- Forking Fossify Launcher or Simple Launcher, which our README now lists as a base: both are GPL-3.0 and would end the MIT
+- Forking Fossify Launcher or Simple Launcher, which our README first listed as a base: both are GPL-3.0 and would end the MIT
   licence. Lawnchair is Apache-2.0 but a heavy Launcher3 fork; a small Compose home activity suits 2 GB phones better.
 - Linking the Piper engine (GPL), the Piper Hindi voices (NC or unclear), Indic-TTS (1.4 GB a language, unclear licence),
   MMS-TTS and XTTS (non-commercial), Indic Parler-TTS (3.75 GB), ARASAAC symbols (NC) and Google ML Kit (proprietary).
-  The README's "Piper/IndicTTS" technical direction should change to match.
+  The README now reflects this.
 - Search or typing (KISS), text-only lists (Olauncher), swipe pages (BaldPhone), double-tap, pinch and drag.
 - Wallpapers, cartoons, avatars, badges, weather and missed-call lists on the home screen.
 - Any network dependency on the core path (calling, the today bar, the lock).
