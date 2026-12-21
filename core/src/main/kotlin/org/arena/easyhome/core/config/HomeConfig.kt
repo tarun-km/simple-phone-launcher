@@ -15,6 +15,7 @@ enum class TileKind { CALL, CAMERA, PHOTOS, APP, SOS }
  * One tile on the home screen.
  * @param label empty means "use the translated default for this kind".
  * @param photo a file name in the app's private storage. Never shared in setup links.
+ * @param voice a recording of the name in the carer's own voice, played instead of the phone's voice. Never shared.
  */
 @Serializable
 data class TileConfig(
@@ -24,6 +25,7 @@ data class TileConfig(
     val phone: String = "",
     val packageName: String = "",
     val photo: String = "",
+    val voice: String = "",
 )
 
 @Serializable
@@ -85,6 +87,16 @@ data class HomeConfig(
             else -> null
         }
         return UiSpecResolver.resolve(preset, needs, custom.mergedWith(arm))
+    }
+
+    /**
+     * The tiles to show, in order. Help is never the tile that gets dropped for lack of room, and it
+     * always sits last, in the same corner, so it can be found without looking.
+     */
+    fun visibleTiles(spec: UiSpec): List<TileConfig> {
+        val help = if (sos.enabled) tiles.firstOrNull { it.kind == TileKind.SOS } else null
+        val others = tiles.filter { it.kind != TileKind.SOS }.take(spec.maxTiles - if (help != null) 1 else 0)
+        return if (help != null) others + help else others
     }
 
     companion object {

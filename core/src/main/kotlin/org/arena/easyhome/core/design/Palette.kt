@@ -4,6 +4,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import org.arena.easyhome.core.profile.ThemeKind
+import org.arena.easyhome.core.time.DayPhase
+
+/** The sky behind the today card. It follows the day, so the colour alone says what part of the day it is. */
+data class Sky(val top: Long, val bottom: Long, val ink: Long)
 
 /**
  * Colours as 0xAARRGGBB. The app theme and the design audit both read these, so what is
@@ -22,9 +26,10 @@ data class Palette(
     val accent: Long,
     val sun: Long,
     val moon: Long,
-    val heroTop: Long,
-    val heroBottom: Long,
-    val onHero: Long,
+    val morning: Sky,
+    val afternoon: Sky,
+    val evening: Sky,
+    val night: Sky,
     /** Filled buttons and icon badges. */
     val badge: Long,
     val onBadge: Long,
@@ -32,6 +37,15 @@ data class Palette(
     val onDanger: Long,
     val outline: Long,
 ) {
+    val skies: List<Sky> get() = listOf(morning, afternoon, evening, night)
+
+    fun sky(phase: DayPhase): Sky = when (phase) {
+        DayPhase.MORNING -> morning
+        DayPhase.AFTERNOON -> afternoon
+        DayPhase.EVENING -> evening
+        DayPhase.NIGHT -> night
+    }
+
     companion object {
         val SOFT = Palette(
             canvas = 0xFFEEEFF0,
@@ -41,9 +55,10 @@ data class Palette(
             accent = 0xFF0E9762,
             sun = 0xFFFFD400,
             moon = 0xFF9AA3B5,
-            heroTop = 0xFFF6C9B4,
-            heroBottom = 0xFFF4ECE8,
-            onHero = 0xFF1B1D21,
+            morning = Sky(0xFFFFC3A3, 0xFFFBEAE0, 0xFF1B1D21),
+            afternoon = Sky(0xFFB9DDF0, 0xFFFFF0C2, 0xFF1B1D21),
+            evening = Sky(0xFFFFB08F, 0xFFDCC3E8, 0xFF1B1D21),
+            night = Sky(0xFF171B3A, 0xFF3A3E72, 0xFFFFFFFF),
             badge = 0xFF1B1D21,
             onBadge = 0xFFFFFFFF,
             danger = 0xFFC62828,
@@ -59,9 +74,10 @@ data class Palette(
             accent = 0xFFFFD400,
             sun = 0xFFFFD400,
             moon = 0xFFE6E9F0,
-            heroTop = 0xFF1B1D21,
-            heroBottom = 0xFF0B0C0E,
-            onHero = 0xFFFFFFFF,
+            morning = Sky(0xFF1B1D21, 0xFF0B0C0E, 0xFFFFFFFF),
+            afternoon = Sky(0xFF1B1D21, 0xFF0B0C0E, 0xFFFFFFFF),
+            evening = Sky(0xFF1B1D21, 0xFF0B0C0E, 0xFFFFFFFF),
+            night = Sky(0xFF000000, 0xFF000000, 0xFFFFFFFF),
             badge = 0xFFFFD400,
             onBadge = 0xFF000000,
             danger = 0xFFFF6B6B,

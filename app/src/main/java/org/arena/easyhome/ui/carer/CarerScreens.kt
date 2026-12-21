@@ -56,6 +56,7 @@ import org.arena.easyhome.ui.CarerSection
 import org.arena.easyhome.ui.Screen
 import org.arena.easyhome.ui.components.BigNumber
 import org.arena.easyhome.ui.components.EasyCard
+import org.arena.easyhome.ui.components.HeroCard
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
 @Composable
@@ -81,16 +82,16 @@ fun CarerScreen(activity: MainActivity, config: HomeConfig, spec: UiSpec, sectio
 private fun CarerMenu(activity: MainActivity, config: HomeConfig, spec: UiSpec) {
     val c = LocalEasyColors.current
     val report = remember(spec, config.tiles) {
-        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.tiles.take(spec.maxTiles).size)
+        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.visibleTiles(spec).size)
     }
     val open = { s: CarerSection -> activity.go(Screen.Carer(s)) }
     CarerScaffold(stringResource(R.string.carer_title), onBack = { activity.go(Screen.Home) }) {
-        EasyCard(color = c.heroTop) {
-            Text(config.personName.ifBlank { stringResource(R.string.carer_unnamed) }, style = MaterialTheme.typography.headlineLarge, color = c.onHero)
-            Text(presetName(config.preset), style = MaterialTheme.typography.titleMedium, color = c.onHero)
+        HeroCard {
+            Text(config.personName.ifBlank { stringResource(R.string.carer_unnamed) }, style = MaterialTheme.typography.headlineLarge, color = c.ink)
+            Text(presetName(config.preset), style = MaterialTheme.typography.titleMedium, color = c.ink)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                BigNumber("${report.score}", stringResource(R.string.design_score_unit), color = c.onHero)
+                BigNumber("${report.score}", stringResource(R.string.design_score_unit), color = c.ink)
                 Spacer(Modifier.weight(1f))
                 PrimaryButton(stringResource(R.string.carer_done)) { activity.go(Screen.Home) }
             }

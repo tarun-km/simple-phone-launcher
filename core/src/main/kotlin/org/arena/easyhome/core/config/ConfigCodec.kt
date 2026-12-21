@@ -38,9 +38,9 @@ object ConfigCodec {
 
     fun fromJson(text: String): HomeConfig = ConfigValidator.normalize(json.decodeFromString(HomeConfig.serializer(), text))
 
-    /** What a setup link carries: no photos, no running trial, no local "done" flag. */
+    /** What a setup link carries: no photos or voice recordings, no running trial, no local "done" flag. */
     fun shareable(config: HomeConfig): HomeConfig = config.copy(
-        tiles = config.tiles.map { it.copy(photo = "") },
+        tiles = config.tiles.map { it.copy(photo = "", voice = "") },
         trial = null,
         setupDone = false,
     )

@@ -52,6 +52,9 @@ enum class ThemeKind { SOFT, HIGH_CONTRAST }
 @Serializable
 enum class LayoutKind { GRID, LIST }
 
+/** FRIENDLY is Urbanist, from the reference design. HYPERLEGIBLE is Atkinson Hyperlegible, drawn for low vision. */
+enum class TypefaceKind { FRIENDLY, HYPERLEGIBLE }
+
 /** Optional changes laid over a resolved spec, used by carer layout trials (A/B). */
 @Serializable
 data class SpecOverrides(
@@ -76,6 +79,7 @@ data class SpecOverrides(
 data class UiSpec(
     val preset: Preset,
     val theme: ThemeKind,
+    val typeface: TypefaceKind = TypefaceKind.FRIENDLY,
     val layout: LayoutKind,
     val columns: Int,
     /** Most tiles shown on the home screen, SOS included. */
@@ -120,29 +124,29 @@ object UiSpecResolver {
             sosHoldMillis = 3_000, hapticFeedback = true, visualFeedback = false,
         )
         Preset.PICTURE -> UiSpec(
-            preset = preset, theme = ThemeKind.SOFT, layout = LayoutKind.GRID, columns = 2, maxTiles = 6,
-            tileMinHeightDp = 144, tileGapDp = 16, clockSp = 64, weekdaySp = 36, dateSp = 24, tileLabelSp = 26,
+            preset = preset, theme = ThemeKind.SOFT, layout = LayoutKind.GRID, columns = 2, maxTiles = 5,
+            tileMinHeightDp = 128, tileGapDp = 14, clockSp = 64, weekdaySp = 36, dateSp = 24, tileLabelSp = 26,
             activation = Activation.SPEAK_THEN_TAP, holdMillis = 700, confirmWindowMillis = 4_000, debounceMillis = 900,
             speakLabels = true, showTimeOfDayWords = true, showDayPlan = true, showPhotosInTiles = true,
             sosHoldMillis = 3_000, hapticFeedback = true, visualFeedback = false,
         )
         Preset.LARGE -> UiSpec(
-            preset = preset, theme = ThemeKind.HIGH_CONTRAST, layout = LayoutKind.LIST, columns = 1, maxTiles = 4,
-            tileMinHeightDp = 120, tileGapDp = 20, clockSp = 88, weekdaySp = 48, dateSp = 32, tileLabelSp = 36,
+            preset = preset, theme = ThemeKind.HIGH_CONTRAST, typeface = TypefaceKind.HYPERLEGIBLE, layout = LayoutKind.LIST, columns = 1, maxTiles = 4,
+            tileMinHeightDp = 104, tileGapDp = 16, clockSp = 84, weekdaySp = 48, dateSp = 32, tileLabelSp = 36,
             activation = Activation.TAP, holdMillis = 700, confirmWindowMillis = 4_000, debounceMillis = 1_000,
-            speakLabels = true, showTimeOfDayWords = true, showDayPlan = false, showPhotosInTiles = false,
+            speakLabels = true, showTimeOfDayWords = true, showDayPlan = false, showPhotosInTiles = true,
             sosHoldMillis = 3_000, hapticFeedback = true, visualFeedback = false,
         )
         Preset.STEADY -> UiSpec(
             preset = preset, theme = ThemeKind.SOFT, layout = LayoutKind.GRID, columns = 2, maxTiles = 4,
-            tileMinHeightDp = 176, tileGapDp = 28, clockSp = 68, weekdaySp = 36, dateSp = 24, tileLabelSp = 28,
+            tileMinHeightDp = 160, tileGapDp = 28, clockSp = 68, weekdaySp = 36, dateSp = 24, tileLabelSp = 28,
             activation = Activation.HOLD, holdMillis = 700, confirmWindowMillis = 4_000, debounceMillis = 1_500,
             speakLabels = false, showTimeOfDayWords = true, showDayPlan = false, showPhotosInTiles = true,
             sosHoldMillis = 3_000, hapticFeedback = true, visualFeedback = false,
         )
         Preset.SIMPLE -> UiSpec(
             preset = preset, theme = ThemeKind.SOFT, layout = LayoutKind.GRID, columns = 2, maxTiles = 6,
-            tileMinHeightDp = 132, tileGapDp = 14, clockSp = 64, weekdaySp = 34, dateSp = 24, tileLabelSp = 24,
+            tileMinHeightDp = 128, tileGapDp = 14, clockSp = 64, weekdaySp = 34, dateSp = 24, tileLabelSp = 24,
             activation = Activation.TAP, holdMillis = 700, confirmWindowMillis = 4_000, debounceMillis = 700,
             speakLabels = false, showTimeOfDayWords = true, showDayPlan = false, showPhotosInTiles = true,
             sosHoldMillis = 3_000, hapticFeedback = true, visualFeedback = false,
@@ -155,12 +159,13 @@ object UiSpecResolver {
         if (needs.lowVision) {
             s = s.copy(
                 theme = ThemeKind.HIGH_CONTRAST,
+                typeface = TypefaceKind.HYPERLEGIBLE,
                 layout = LayoutKind.LIST,
                 columns = 1,
                 maxTiles = minOf(s.maxTiles, 4),
-                tileMinHeightDp = maxOf(s.tileMinHeightDp, 120),
-                tileGapDp = maxOf(s.tileGapDp, 20),
-                clockSp = maxOf(s.clockSp, 88),
+                tileMinHeightDp = 104,
+                tileGapDp = maxOf(s.tileGapDp, 16),
+                clockSp = maxOf(s.clockSp, 84),
                 weekdaySp = maxOf(s.weekdaySp, 48),
                 dateSp = maxOf(s.dateSp, 32),
                 tileLabelSp = maxOf(s.tileLabelSp, 36),
@@ -172,7 +177,7 @@ object UiSpecResolver {
             s = s.copy(
                 activation = Activation.HOLD,
                 tileGapDp = maxOf(s.tileGapDp, 24),
-                tileMinHeightDp = maxOf(s.tileMinHeightDp, 160),
+                tileMinHeightDp = maxOf(s.tileMinHeightDp, 104),
                 debounceMillis = maxOf(s.debounceMillis, 1_500),
             )
         }

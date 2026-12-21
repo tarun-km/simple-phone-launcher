@@ -31,6 +31,8 @@ data class Insights(
     val carerFailures: Int,
     val lastSetupMs: Long?,
     val photoViews: Int,
+    /** Calls stopped before they started. */
+    val callsStopped: Int,
     val days: Int,
 ) {
     companion object {
@@ -86,6 +88,7 @@ object InsightsCalculator {
             carerFailures = inWindow.count { it.type == EventType.CARER_FAIL },
             lastSetupMs = events.lastOrNull { it.type == EventType.SETUP_DONE }?.value,
             photoViews = inWindow.count { it.type == EventType.PHOTO_VIEW },
+            callsStopped = inWindow.count { it.type == EventType.CALL_STOPPED },
             days = days,
         )
     }

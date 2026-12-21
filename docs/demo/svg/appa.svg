@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="920" viewBox="0 0 920 920">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9dcc6"/><stop offset="1" stop-color="#e7ead2"/></linearGradient></defs>
+  <rect width="920" height="920" fill="url(#g)"/><circle cx="700" cy="210" r="150" fill="#fff" opacity=".18"/><circle cx="170" cy="640" r="220" fill="#fff" opacity=".12"/>
+  <path d="M130 920 q10 -250 240 -272 q90 60 180 0 q230 22 240 272z" fill="#fbf7ef"/><path d="M430 672 l30 34 l30 -34 l0 248 l-60 0z" fill="#ece5d6"/>
+  <path d="M372 560 q38 60 88 60 q50 0 88 -60 l0 130 l-176 0z" fill="#965f40"/>
+  <ellipse cx="318" cy="440" rx="26" ry="38" fill="#965f40"/><ellipse cx="602" cy="440" rx="26" ry="38" fill="#965f40"/>
+  <path d="M320 380 q0 -170 140 -170 q140 0 140 170 q0 240 -140 240 q-140 0 -140 -240z" fill="#ad7250"/>
+  <path d="M396 510 q64 -34 128 0 q-20 22 -64 12 q-44 10 -64 -12z" fill="#e4e4e4"/>
+  <path d="M362 398 q28 -20 58 -4" stroke="#d8d8d8" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M500 394 q30 -16 58 4" stroke="#d8d8d8" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M368 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M502 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M460 452 q-16 44 4 48" stroke="#965f40" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="376" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/><ellipse cx="546" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/>
+  <path d="M402 526 q58 66 118 0 q-58 20 -118 0z" fill="#fff"/><path d="M402 526 q58 66 118 0" stroke="#9c3b30" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <g fill="none" stroke="#1b1d21" stroke-width="9"><rect x="342" y="412" width="98" height="72" rx="32"/><rect x="480" y="412" width="98" height="72" rx="32"/><path d="M440 440 q20 -10 40 0"/></g>
+  <path d="M350 520 q8 28 24 40 M570 520 q-8 28 -24 40" stroke="#965f40" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M304 420 q-22 -120 20 -168 q-6 100 -20 168z M616 420 q22 -120 -20 -168 q6 100 20 168z" fill="#dedede"/><path d="M330 268 q50 -96 130 -96 q84 0 130 96 q-130 -66 -260 0z" fill="#e8e8e8"/></svg>

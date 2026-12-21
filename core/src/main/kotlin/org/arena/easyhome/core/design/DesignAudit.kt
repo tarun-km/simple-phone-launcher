@@ -13,9 +13,11 @@ enum class Level { PASS, WARN, FAIL }
  * docs/DESIGN-METRICS.md. Messages are looked up by rule name in the app, so they can be translated.
  */
 enum class Rule(val unit: String) {
-    /** Choices visible at once (Hick's law, W3C COGA "keep it simple"). */
+    /** Choices visible at once. W3C COGA 4.6.3 asks for five or fewer main options. */
     CHOICES("choices"),
-    /** Smallest tile height. */
+    /** Every tile is on screen at once: nothing to scroll for, nothing hidden below the edge. */
+    FITS_SCREEN("dp"),
+    /** Smallest tile height. 88 dp is about 14 mm, the size studies with older adults support. */
     TARGET_SIZE("dp"),
     /** Gap between tiles. */
     TARGET_SPACING("dp"),
@@ -60,24 +62,24 @@ object DesignAudit {
 
     /**
      * @param visibleChoices tiles actually on the home screen right now (SOS included).
+     * @param layout the solved layout for this phone; when given, real tile height is measured, not the profile's wish.
      */
-    fun audit(spec: UiSpec, palette: Palette, needs: SupportNeeds, visibleChoices: Int): AuditReport {
+    fun audit(spec: UiSpec, palette: Palette, needs: SupportNeeds, visibleChoices: Int, layout: HomeLayout? = null): AuditReport {
         val f = mutableListOf<Finding>()
 
-        f += atMost(Rule.CHOICES, visibleChoices.toDouble(), target = 6.0, hardLimit = 8.0)
-        f += atLeast(Rule.TARGET_SIZE, spec.tileMinHeightDp.toDouble(), target = 72.0, floor = 48.0)
+        f += atMost(Rule.CHOICES, visibleChoices.toDouble(), target = 5.0, hardLimit = 7.0)
+        if (layout != null) f += Finding(Rule.FITS_SCREEN, if (layout.scrolls) Level.FAIL else Level.PASS, layout.usedHeightDp.toDouble(), layout.screenHeightDp.toDouble())
+        f += atLeast(Rule.TARGET_SIZE, (layout?.tileHeightDp ?: spec.tileMinHeightDp).toDouble(), target = 88.0, floor = 48.0)
         val gapTarget = if (needs.tremor || spec.activation == Activation.HOLD) 24.0 else 12.0
-        f += atLeast(Rule.TARGET_SPACING, spec.tileGapDp.toDouble(), target = gapTarget, floor = 8.0)
+        f += atLeast(Rule.TARGET_SPACING, (layout?.gapDp ?: spec.tileGapDp).toDouble(), target = gapTarget, floor = 8.0)
         f += atLeast(Rule.LABEL_TEXT, spec.tileLabelSp.toDouble(), target = 24.0, floor = 18.0)
         f += atLeast(Rule.CLOCK_TEXT, spec.clockSp.toDouble(), target = 56.0, floor = 40.0)
 
         val textPairs = listOf(
             palette.ink to palette.surface,
             palette.ink to palette.canvas,
-            palette.onHero to palette.heroTop,
-            palette.onHero to palette.heroBottom,
             palette.onBadge to palette.badge,
-        )
+        ) + palette.skies.flatMap { listOf(it.ink to it.top, it.ink to it.bottom) }
         f += atLeast(Rule.TEXT_CONTRAST, textPairs.minOf { Contrast.ratio(it.first, it.second) }, target = 7.0, floor = 4.5)
         f += atLeast(
             Rule.MUTED_CONTRAST,

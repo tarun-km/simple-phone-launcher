@@ -15,19 +15,22 @@
     <string name="greeting_morning">Good morning</string>
     <string name="greeting_afternoon">Good afternoon</string>
     <string name="greeting_evening">Good evening</string>
-    <string name="greeting_night">Good night</string>
+    <string name="greeting_night">Hello</string>
     <string name="greeting_named">%1$s, %2$s</string>
     <string name="today_tap_hint">Say the day and time</string>
-    <string name="hint_tap_again">Tap again to open</string>
-    <string name="hint_hold_help">Hold to call for help</string>
-    <string name="hint_hold">Hold to open</string>
-    <string name="plan_now">Now: %1$s %2$s</string>
-    <string name="plan_next">Next: %1$s %2$s at %3$s</string>
+    <string name="hint_tap_again">Tap again</string>
+    <string name="hint_hold_help">Hold for help</string>
+    <string name="hint_hold">Hold</string>
+    <string name="plan_now">Now: %1$s</string>
+    <string name="plan_next">Next: %1$s at %2$s</string>
     <string name="go_home">Home</string>
     <string name="album_empty">No photos yet</string>
     <string name="album_count">%1$d of %2$d</string>
     <string name="album_previous">Previous photo</string>
     <string name="album_next">Next photo</string>
+
+    <string name="calling_word">Calling</string>
+    <string name="calling_stop">Stop</string>
 
     <!-- Spoken -->
     <string name="speak_call">Call %1$s</string>
@@ -239,9 +242,11 @@
     <string name="level_warn">To improve</string>
     <string name="level_fail">Fail</string>
     <string name="rule_choices">Few choices</string>
-    <string name="rule_choices_why">Each extra choice slows the decision and adds room for mistakes. Six is the most.</string>
+    <string name="rule_choices_why">Each extra choice slows the decision and adds room for mistakes. W3C asks for five or fewer.</string>
+    <string name="rule_fits">Everything on one screen</string>
+    <string name="rule_fits_why">A tile below the edge does not exist for someone who does not know to scroll.</string>
     <string name="rule_target_size">Big tiles</string>
-    <string name="rule_target_size_why">Large targets are found and hit first time, even with poor sight or a shaky hand.</string>
+    <string name="rule_target_size_why">Studies with older adults find touches land reliably above about 14 mm (88 dp).</string>
     <string name="rule_target_spacing">Space between tiles</string>
     <string name="rule_target_spacing_why">Gaps stop a touch landing on the wrong tile.</string>
     <string name="rule_label_text">Tile text size</string>

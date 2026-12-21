@@ -63,6 +63,7 @@ import org.arena.easyhome.ui.components.BigNumber
 import org.arena.easyhome.ui.components.CardHeader
 import org.arena.easyhome.ui.components.Chip
 import org.arena.easyhome.ui.components.EasyCard
+import org.arena.easyhome.ui.components.HeroCard
 import org.arena.easyhome.ui.components.PictogramRow
 import org.arena.easyhome.ui.components.Pie
 import org.arena.easyhome.ui.home.TileText
@@ -204,6 +205,7 @@ fun InsightsSection(activity: MainActivity, config: HomeConfig, onBack: () -> Un
 private fun ruleTitle(rule: Rule): String = stringResource(
     when (rule) {
         Rule.CHOICES -> R.string.rule_choices
+        Rule.FITS_SCREEN -> R.string.rule_fits
         Rule.TARGET_SIZE -> R.string.rule_target_size
         Rule.TARGET_SPACING -> R.string.rule_target_spacing
         Rule.LABEL_TEXT -> R.string.rule_label_text
@@ -225,6 +227,7 @@ private fun ruleTitle(rule: Rule): String = stringResource(
 private fun ruleWhy(rule: Rule): String = stringResource(
     when (rule) {
         Rule.CHOICES -> R.string.rule_choices_why
+        Rule.FITS_SCREEN -> R.string.rule_fits_why
         Rule.TARGET_SIZE -> R.string.rule_target_size_why
         Rule.TARGET_SPACING -> R.string.rule_target_spacing_why
         Rule.LABEL_TEXT -> R.string.rule_label_text_why
@@ -249,14 +252,14 @@ private fun fmt(v: Double): String = if (v == v.roundToInt().toDouble()) "${v.ro
 fun DesignSection(config: HomeConfig, spec: UiSpec, onBack: () -> Unit) {
     val c = LocalEasyColors.current
     val report = remember(spec, config.tiles, config.needs) {
-        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.tiles.take(spec.maxTiles).size)
+        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.visibleTiles(spec).size)
     }
     CarerScaffold(stringResource(R.string.section_design), onBack = onBack) {
-        EasyCard(color = c.heroTop) {
+        HeroCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    BigNumber("${report.score}", stringResource(R.string.design_score_unit), color = c.onHero)
-                    Text(stringResource(R.string.design_counts, report.passed, report.warned, report.failed), color = c.onHero, style = MaterialTheme.typography.titleMedium)
+                    BigNumber("${report.score}", stringResource(R.string.design_score_unit), color = c.ink)
+                    Text(stringResource(R.string.design_counts, report.passed, report.warned, report.failed), color = c.ink, style = MaterialTheme.typography.titleMedium)
                 }
                 Pie(report.score / 100f, Modifier.size(96.dp))
             }
@@ -340,11 +343,11 @@ fun TrialSection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit)
             val events by produceState<List<Event>?>(null, trial) { value = activity.graph.events.readAll() }
             val result = remember(events, trial) { events?.let { LayoutTrial.evaluate(it, trial, ZoneId.systemDefault()) } }
             val todayArm = LayoutTrial.variantOn(trial, todayEpoch)
-            EasyCard(color = c.heroTop) {
-                BigNumber("${LayoutTrial.dayOf(trial, todayEpoch)}", stringResource(R.string.trial_of_days, trial.days), color = c.onHero)
+            HeroCard {
+                BigNumber("${LayoutTrial.dayOf(trial, todayEpoch)}", stringResource(R.string.trial_of_days, trial.days), color = c.ink)
                 Text(
                     if (todayArm != null) stringResource(R.string.trial_today, todayArm) else stringResource(R.string.trial_finished),
-                    color = c.onHero, style = MaterialTheme.typography.titleMedium,
+                    color = c.ink, style = MaterialTheme.typography.titleMedium,
                 )
             }
             if (result != null) {

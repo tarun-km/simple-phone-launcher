@@ -6,6 +6,7 @@ import org.arena.easyhome.data.ConfigStore
 import org.arena.easyhome.data.EventLog
 import org.arena.easyhome.data.PhotoStore
 import org.arena.easyhome.data.PinStore
+import org.arena.easyhome.data.VoiceStore
 import org.arena.easyhome.platform.Kiosk
 import org.arena.easyhome.platform.Speaker
 
@@ -15,6 +16,7 @@ class AppGraph(app: Application) {
     val events = EventLog(app)
     val pins = PinStore(app)
     val photos = PhotoStore(app)
+    val voices = VoiceStore(app)
     val speaker = Speaker(app)
     val kiosk = Kiosk(app)
 }

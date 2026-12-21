@@ -57,10 +57,12 @@ import org.arena.easyhome.R
 import org.arena.easyhome.core.design.Palette
 import org.arena.easyhome.core.profile.LayoutKind
 import org.arena.easyhome.core.profile.Preset
+import org.arena.easyhome.core.profile.ThemeKind
 import org.arena.easyhome.core.profile.UiSpec
+import org.arena.easyhome.core.time.DayPhase
 import org.arena.easyhome.ui.components.IconBadge
+import org.arena.easyhome.ui.theme.EasyColors
 import org.arena.easyhome.ui.theme.LocalEasyColors
-import org.arena.easyhome.ui.theme.toColors
 
 /** Every carer screen: title bar with back, then a scrolling column of cards. */
 @Composable
@@ -262,7 +264,7 @@ fun PresetCard(preset: Preset, spec: UiSpec, selected: Boolean, onClick: () -> U
 /** A tiny, faithful sketch of the home screen a spec produces: theme, card, tile count and gaps. */
 @Composable
 fun MiniPreview(spec: UiSpec, modifier: Modifier = Modifier) {
-    val p = Palette.of(spec.theme).toColors(false)
+    val p = EasyColors(Palette.of(spec.theme), spec.theme == ThemeKind.HIGH_CONTRAST)
     val tiles = spec.maxTiles
     val columns = if (spec.layout == LayoutKind.LIST) 1 else spec.columns
     val rows = (tiles + columns - 1) / columns
@@ -271,9 +273,9 @@ fun MiniPreview(spec: UiSpec, modifier: Modifier = Modifier) {
         modifier.aspectRatio(0.52f).clip(RoundedCornerShape(14.dp)).background(p.canvas).border(1.dp, p.outline, RoundedCornerShape(14.dp)).padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(p.heroTop)) {
-            Box(Modifier.padding(5.dp).width(26.dp).height(7.dp).clip(RoundedCornerShape(3.dp)).background(p.onHero))
-            Box(Modifier.align(Alignment.BottomStart).padding(5.dp).width(18.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.onHero.copy(alpha = 0.6f)))
+        Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(p.sky(DayPhase.MORNING).top)) {
+            Box(Modifier.padding(5.dp).width(26.dp).height(7.dp).clip(RoundedCornerShape(3.dp)).background(p.sky(DayPhase.MORNING).ink))
+            Box(Modifier.align(Alignment.BottomStart).padding(5.dp).width(18.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.sky(DayPhase.MORNING).ink.copy(alpha = 0.6f)))
             Box(Modifier.align(Alignment.CenterEnd).padding(5.dp).size(9.dp).clip(CircleShape).background(p.sun))
         }
         repeat(rows) { r ->

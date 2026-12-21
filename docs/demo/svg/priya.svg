@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="920" viewBox="0 0 920 920">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9b79a"/><stop offset="1" stop-color="#f3d3b0"/></linearGradient></defs>
+  <rect width="920" height="920" fill="url(#g)"/><circle cx="700" cy="210" r="150" fill="#fff" opacity=".18"/><circle cx="170" cy="640" r="220" fill="#fff" opacity=".12"/>
+  <path d="M270 460 q-20 -310 190 -310 q210 0 190 310 q10 210 60 330 l-500 0 q50 -120 60 -330z" fill="#241815"/><path d="M150 920 q10 -250 230 -270 q80 70 160 0 q220 20 230 270z" fill="#0e9762"/><path d="M380 650 q80 110 160 0 l26 8 q-104 160 -212 0z" fill="#ffd400"/>
+  <path d="M372 560 q38 60 88 60 q50 0 88 -60 l0 130 l-176 0z" fill="#b27651"/>
+  <ellipse cx="318" cy="440" rx="26" ry="38" fill="#b27651"/><ellipse cx="602" cy="440" rx="26" ry="38" fill="#b27651"/>
+  <path d="M320 380 q0 -170 140 -170 q140 0 140 170 q0 240 -140 240 q-140 0 -140 -240z" fill="#c98a62"/>
+  
+  <path d="M362 398 q28 -20 58 -4" stroke="#2a1c18" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M500 394 q30 -16 58 4" stroke="#2a1c18" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M368 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M502 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M460 452 q-16 44 4 48" stroke="#b27651" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="376" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/><ellipse cx="546" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/>
+  <path d="M402 526 q58 66 118 0 q-58 20 -118 0z" fill="#fff"/><path d="M402 526 q58 66 118 0" stroke="#9c3b30" stroke-width="9" fill="none" stroke-linecap="round"/>
+  
+  
+  <circle cx="460" cy="360" r="11" fill="#c62828"/><path d="M306 420 q-6 -236 154 -236 q160 0 154 236 q-40 -120 -150 -158 q-100 50 -158 158z" fill="#2f201b"/><circle cx="318" cy="492" r="11" fill="#ffd400"/><circle cx="602" cy="492" r="11" fill="#ffd400"/></svg>

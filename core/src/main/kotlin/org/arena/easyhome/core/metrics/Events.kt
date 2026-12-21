@@ -13,6 +13,8 @@ enum class EventType(val code: String) {
     TILE_OPEN("to"),
     /** A call tile placed a call. value = ms since HOME_SHOWN. */
     CALL_START("cs"),
+    /** A call was stopped on the "Calling" screen: usually a wrong tap that did no harm. */
+    CALL_STOPPED("cx"),
     /** A tap landed on nothing. */
     DEAD_TAP("dt"),
     /** A repeat tap was ignored by the double-action guard. */

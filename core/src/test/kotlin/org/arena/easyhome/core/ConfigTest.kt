@@ -29,7 +29,7 @@ class ConfigTest {
         needs = SupportNeeds(noReading = true),
         languageTag = "kn",
         tiles = listOf(
-            TileConfig("priya", TileKind.CALL, "Priya", "+91 98450-12345", photo = "priya.jpg"),
+            TileConfig("priya", TileKind.CALL, "Priya", "+91 98450-12345", photo = "priya.jpg", voice = "priya.m4a"),
             TileConfig("photos", TileKind.PHOTOS),
             TileConfig("sos", TileKind.SOS),
         ),
@@ -50,6 +50,7 @@ class ConfigTest {
         assertEquals(Preset.PICTURE, c.preset)
         assertEquals("+919845012345", c.tiles.first().phone)
         assertEquals("", c.tiles.first().photo)
+        assertEquals("", c.tiles.first().voice)
         assertNull(c.trial)
         assertFalse(c.setupDone)
         // Plan comes back sorted by time.
@@ -138,6 +139,23 @@ class ConfigTest {
         assertEquals(LayoutKind.LIST, c.spec(11).layout)
         assertEquals(4, c.spec(11).maxTiles)
         assertEquals(LayoutKind.GRID, c.spec(12).layout)
+    }
+
+    @Test
+    fun helpIsNeverTheTileThatGetsDropped() {
+        val people = (1..6).map { TileConfig("p$it", TileKind.CALL, phone = "11$it") }
+        val c = HomeConfig(preset = Preset.MEMORY, tiles = listOf(TileConfig("sos", TileKind.SOS)) + people)
+        val shown = c.visibleTiles(c.spec(0))
+        assertEquals(4, shown.size)
+        assertEquals(TileKind.SOS, shown.last().kind)
+        assertEquals(listOf("p1", "p2", "p3"), shown.dropLast(1).map { it.id })
+        assertTrue(c.copy(sos = SosConfig(enabled = false)).visibleTiles(c.spec(0)).none { it.kind == TileKind.SOS })
+    }
+
+    @Test
+    fun aCraftedLinkCannotPointAtOtherFiles() {
+        val c = ConfigValidator.normalize(HomeConfig(tiles = listOf(TileConfig("x", TileKind.CALL, photo = "../../shared_prefs/a.xml", voice = "/etc/hosts"))))
+        assertFalse('/' in c.tiles[0].photo || '/' in c.tiles[0].voice)
     }
 
     @Test

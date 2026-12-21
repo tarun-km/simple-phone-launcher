@@ -33,6 +33,10 @@ class HomeController(private val activity: MainActivity) {
     var flashTick by mutableIntStateOf(0)
         private set
 
+    /** Set for the two seconds between tapping a person and the call starting. */
+    var calling by mutableStateOf<TileConfig?>(null)
+        private set
+
     private var armedAt = 0L
     private var lastActionAt = 0L
     var homeShownAt = System.currentTimeMillis()
@@ -41,12 +45,18 @@ class HomeController(private val activity: MainActivity) {
     private fun spec() = activity.currentSpec()
     private fun speak(text: String) = graph.speaker.speak(text)
 
+    /** The carer's own recording wins over the phone's voice. */
+    private fun say(tile: TileConfig, text: String) {
+        graph.speaker.stop()
+        if (!graph.voices.play(tile.voice)) speak(text)
+    }
+
     fun onPress(tile: TileConfig) {
         graph.events.log(EventType.TILE_PRESS, tile.id)
         val spec = spec()
         // In hold mode the name is said while the ring fills, so the person knows what they are holding.
         if (spec.speakLabels && (spec.activation == Activation.HOLD || tile.kind == TileKind.SOS)) {
-            speak(TileText.spoken(activity, tile))
+            say(tile, TileText.spoken(activity, tile))
         }
     }
 
@@ -68,7 +78,7 @@ class HomeController(private val activity: MainActivity) {
     private fun arm(tile: TileConfig) {
         armedTile = tile.id
         armedAt = now()
-        speak(TileText.spoken(activity, tile))
+        say(tile, TileText.spoken(activity, tile))
         graph.events.log(EventType.LABEL_SPOKEN, tile.id)
     }
 
@@ -101,6 +111,17 @@ class HomeController(private val activity: MainActivity) {
 
     fun clearArmed() {
         armedTile = null
+        calling = null
+    }
+
+    fun cancelCall() {
+        val tile = calling ?: return
+        calling = null
+        graph.speaker.stop()
+        graph.voices.stopPlaying()
+        // Whatever is under the finger now must not open from the same shaky touch.
+        lastActionAt = now()
+        graph.events.log(EventType.CALL_STOPPED, tile.id)
     }
 
     private fun activate(tile: TileConfig) {
@@ -116,11 +137,7 @@ class HomeController(private val activity: MainActivity) {
                     tell(activity.getString(R.string.speak_no_number))
                     return
                 }
-                graph.events.log(EventType.CALL_START, tile.id, now() - homeShownAt)
-                val name = TileText.label(activity, tile)
-                announceThen(activity.getString(R.string.speak_calling, name)) {
-                    if (!activity.launch(Intents.call(activity, tile.phone))) tell(activity.getString(R.string.speak_cannot_open))
-                }
+                startCall(tile)
             }
             TileKind.CAMERA -> if (!activity.launch(Intents.camera())) tell(activity.getString(R.string.speak_cannot_open))
             TileKind.PHOTOS ->
@@ -134,20 +151,28 @@ class HomeController(private val activity: MainActivity) {
         }
     }
 
-    private fun announceThen(text: String, action: () -> Unit) {
-        if (spec().speakLabels) {
-            speak(text)
-            activity.lifecycleScope.launch {
-                delay(900)
-                action()
-            }
-        } else {
-            action()
+    private fun startCall(tile: TileConfig) {
+        val decidedAfter = now() - homeShownAt
+        calling = tile
+        if (spec().speakLabels) say(tile, activity.getString(R.string.speak_calling, TileText.label(activity, tile)))
+        activity.lifecycleScope.launch {
+            delay(CALL_GRACE_MS)
+            if (calling !== tile) return@launch
+            graph.events.log(EventType.CALL_START, tile.id, decidedAfter)
+            if (!activity.launch(Intents.call(activity, tile.phone))) tell(activity.getString(R.string.speak_cannot_open))
+            // The dialler covers this screen; clearing it now means coming back shows home, not "Calling".
+            delay(1_200)
+            if (calling === tile) calling = null
         }
     }
 
     private fun tell(text: String) {
         speak(text)
         Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+    }
+
+    companion object {
+        /** Long enough to notice a wrong tap and stop, short enough not to feel stuck. */
+        const val CALL_GRACE_MS = 2_000L
     }
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="920" viewBox="0 0 920 920">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fc9e8"/><stop offset="1" stop-color="#cfe3ea"/></linearGradient></defs>
+  <rect width="920" height="920" fill="url(#g)"/><circle cx="700" cy="210" r="150" fill="#fff" opacity=".18"/><circle cx="170" cy="640" r="220" fill="#fff" opacity=".12"/>
+  <path d="M130 920 q10 -250 240 -272 q90 70 180 0 q230 22 240 272z" fill="#f2f3f5"/><path d="M370 648 l90 100 l90 -100 l34 14 l-86 126 l-38 -34 l-38 34 l-86 -126z" fill="#2f5d8c"/>
+  <path d="M372 560 q38 60 88 60 q50 0 88 -60 l0 130 l-176 0z" fill="#a06743"/>
+  <ellipse cx="318" cy="440" rx="26" ry="38" fill="#a06743"/><ellipse cx="602" cy="440" rx="26" ry="38" fill="#a06743"/>
+  <path d="M320 380 q0 -170 140 -170 q140 0 140 170 q0 240 -140 240 q-140 0 -140 -240z" fill="#b87a52"/>
+  <path d="M322 440 q6 200 138 200 q132 0 138 -200 q-22 70 -60 72 q-78 -34 -156 0 q-38 -2 -60 -72z" fill="#1f1613"/>
+  <path d="M362 398 q28 -20 58 -4" stroke="#2a1c18" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M500 394 q30 -16 58 4" stroke="#2a1c18" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <path d="M368 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M502 446 q25 -26 50 0" stroke="#2a1c18" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <path d="M460 452 q-16 44 4 48" stroke="#a06743" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <ellipse cx="376" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/><ellipse cx="546" cy="500" rx="28" ry="17" fill="#e8705a" opacity=".28"/>
+  <path d="M402 526 q58 66 118 0 q-58 20 -118 0z" fill="#fff"/><path d="M402 526 q58 66 118 0" stroke="#9c3b30" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <g fill="none" stroke="#1b1d21" stroke-width="9"><rect x="342" y="412" width="98" height="72" rx="32"/><rect x="480" y="412" width="98" height="72" rx="32"/><path d="M440 440 q20 -10 40 0"/></g>
+  
+  <path d="M304 400 q-26 -224 156 -230 q190 -4 156 230 q-14 -66 -44 -96 q-110 24 -200 -22 q-54 40 -68 118z" fill="#1f1613"/></svg>

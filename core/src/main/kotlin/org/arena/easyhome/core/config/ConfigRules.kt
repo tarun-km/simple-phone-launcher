@@ -30,7 +30,8 @@ object ConfigValidator {
                 label = tile.label.trim().take(40),
                 phone = if (tile.kind == TileKind.CALL) PhoneNumbers.clean(tile.phone) else "",
                 packageName = if (tile.kind == TileKind.APP) tile.packageName.trim().take(200) else "",
-                photo = tile.photo.filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }.take(80),
+                photo = fileName(tile.photo),
+                voice = fileName(tile.voice),
             )
         }
         val plan = config.dayPlan
@@ -51,6 +52,9 @@ object ConfigValidator {
             sos = config.sos.copy(contacts = sosContacts),
         )
     }
+
+    /** Only plain names inside private storage: no slashes, so a crafted link can never point elsewhere. */
+    private fun fileName(s: String) = s.filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }.take(80)
 
     /** Things the carer should fix. None of them stop the home screen from working. */
     fun issues(config: HomeConfig, maxTilesForProfile: Int): List<ConfigIssue> {
