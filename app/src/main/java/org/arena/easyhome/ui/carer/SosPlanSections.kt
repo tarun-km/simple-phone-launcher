@@ -1,6 +1,7 @@
 package org.arena.easyhome.ui.carer
 
 import android.Manifest
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +25,9 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,8 +72,14 @@ fun SosEditor(activity: MainActivity, config: HomeConfig, onChange: (HomeConfig)
     val sos = config.sos
     val candidates = config.tiles.filter { it.kind == TileKind.CALL && PhoneNumbers.isDialable(it.phone) }
         .map { Contact(TileText.label(context, it), it.phone) }
+    var addingOther by remember { mutableStateOf(false) }
     var manualName by remember { mutableStateOf("") }
     var manualPhone by remember { mutableStateOf("") }
+
+    // The family already on the home screen is almost always who should be told.
+    LaunchedEffect(Unit) {
+        if (sos.contacts.isEmpty() && candidates.isNotEmpty()) onChange(config.copy(sos = sos.copy(contacts = candidates)))
+    }
 
     CarerCard {
         SwitchRow(stringResource(R.string.sos_enable), stringResource(R.string.sos_enable_detail), sos.enabled) {
@@ -105,16 +112,17 @@ fun SosEditor(activity: MainActivity, config: HomeConfig, onChange: (HomeConfig)
                 }
             }
         }
-        Text(stringResource(R.string.sos_add_other), style = MaterialTheme.typography.titleMedium, color = c.ink)
-        OutlinedTextField(manualName, { manualName = it.take(40) }, label = { Text(stringResource(R.string.call_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            manualPhone, { manualPhone = it.take(24) }, label = { Text(stringResource(R.string.call_number)) }, singleLine = true,
-            modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        )
+        if (!addingOther) {
+            SecondaryButton(stringResource(R.string.sos_add_other), icon = Icons.Filled.Add) { addingOther = true }
+            return@CarerCard
+        }
+        Field(manualName, { manualName = it.take(40) }, stringResource(R.string.call_name))
+        Field(manualPhone, { manualPhone = it.take(24) }, stringResource(R.string.call_number), keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone))
         SecondaryButton(stringResource(R.string.add), enabled = PhoneNumbers.isDialable(PhoneNumbers.clean(manualPhone))) {
             onChange(config.copy(sos = sos.copy(contacts = sos.contacts + Contact(manualName.trim(), PhoneNumbers.clean(manualPhone)))))
             manualName = ""
             manualPhone = ""
+            addingOther = false
         }
     }
     CarerCard {
@@ -122,7 +130,9 @@ fun SosEditor(activity: MainActivity, config: HomeConfig, onChange: (HomeConfig)
         StatusRow(context.has(Manifest.permission.SEND_SMS), stringResource(R.string.perm_sms))
         StatusRow(context.has(Manifest.permission.CALL_PHONE), stringResource(R.string.perm_call))
         StatusRow(context.has(Manifest.permission.ACCESS_FINE_LOCATION) || context.has(Manifest.permission.ACCESS_COARSE_LOCATION), stringResource(R.string.perm_location))
-        PrimaryButton(stringResource(R.string.permissions_allow), Modifier.fillMaxWidth()) { activity.requestPermissions(SosPermissions) }
+        if (SosPermissions.any { !context.has(it) }) {
+            PrimaryButton(stringResource(R.string.permissions_allow), Modifier.fillMaxWidth()) { activity.requestPermissions(SosPermissions) }
+        }
     }
     CarerCard {
         CardTitle(stringResource(R.string.sos_preview_title))
@@ -159,6 +169,18 @@ fun PlanSection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit) 
     val fmt = DateTimeFormatter.ofPattern(if (config.use24h) "HH:mm" else "h:mm a")
     CarerScaffold(stringResource(R.string.section_plan), onBack = onBack) {
         Explain(stringResource(R.string.plan_explain))
+        if (config.dayPlan.isEmpty()) {
+            val usual = listOf(
+                PlanItem(8 * 60, stringResource(R.string.usual_medicine), "💊"), PlanItem(8 * 60 + 30, stringResource(R.string.usual_breakfast), "🍳"),
+                PlanItem(10 * 60, stringResource(R.string.usual_walk), "🚶"), PlanItem(13 * 60, stringResource(R.string.usual_lunch), "🍛"),
+                PlanItem(15 * 60, stringResource(R.string.usual_rest), "😴"), PlanItem(20 * 60, stringResource(R.string.usual_dinner), "🍽️"), PlanItem(21 * 60 + 30, stringResource(R.string.usual_sleep), "🛏️"),
+            )
+            CarerCard {
+                CardTitle(stringResource(R.string.usual_title))
+                Explain(stringResource(R.string.usual_explain))
+                PrimaryButton(stringResource(R.string.usual_use), Modifier.fillMaxWidth()) { update { it.copy(dayPlan = usual) } }
+            }
+        }
         config.dayPlan.forEachIndexed { i, item ->
             CarerCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,15 +213,14 @@ fun PlanSection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit) 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PlanSymbols.forEach { s ->
                     Box(
-                        Modifier.size(52.dp).clip(CircleShape).clickable { symbol = s }
-                            .then(if (s == symbol) Modifier.padding(0.dp) else Modifier),
+                        Modifier.size(52.dp).clip(CircleShape).background(if (s == symbol) c.sun else c.canvas).clickable { symbol = s },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(s, fontSize = if (s == symbol) 34.sp else 26.sp)
+                        Text(s, fontSize = 26.sp)
                     }
                 }
             }
-            OutlinedTextField(label, { label = it.take(40) }, label = { Text(stringResource(R.string.plan_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Field(label, { label = it.take(40) }, stringResource(R.string.plan_label))
             PrimaryButton(stringResource(R.string.add), enabled = label.isNotBlank() && config.dayPlan.size < HomeConfig.MAX_PLAN_ITEMS) {
                 update { it.copy(dayPlan = it.dayPlan + PlanItem(minute, label.trim(), symbol)) }
                 label = ""

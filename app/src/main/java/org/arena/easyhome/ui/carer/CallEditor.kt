@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,13 +41,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.arena.easyhome.MainActivity
@@ -133,9 +138,24 @@ fun CallEditor(activity: MainActivity, initial: TileConfig, onDismiss: () -> Uni
         if (voice != initial.voice) voices.delete(voice)
         onDismiss()
     }
-    Dialog(onDismissRequest = cancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    var asking by remember { mutableStateOf(false) }
+    val leave = {
+        val changed = name != initial.label || phone != initial.phone || photo != initial.photo || voice != initial.voice
+        if (changed) asking = true else cancel()
+    }
+    if (asking) {
+        ConfirmDialog(
+            stringResource(R.string.discard_title), stringResource(R.string.discard_text), stringResource(R.string.discard),
+            onConfirm = cancel, onDismiss = { asking = false },
+        )
+    }
+    Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = true }
+        }
         CarerScaffold(
-            stringResource(R.string.call_editor_title), onBack = cancel, modifier = Modifier.imePadding(),
+            stringResource(R.string.call_editor_title), onBack = leave, modifier = Modifier.imePadding(),
             bottom = {
                 PrimaryButton(
                     stringResource(R.string.save), Modifier.weight(1f),
@@ -149,7 +169,7 @@ fun CallEditor(activity: MainActivity, initial: TileConfig, onDismiss: () -> Uni
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.size(164.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.call_add_photo)) {
+                    Modifier.size(164.dp).clip(RoundedCornerShape(48.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.call_add_photo)) {
                         activity.launchPicker { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     },
                     contentAlignment = Alignment.Center,
@@ -163,9 +183,9 @@ fun CallEditor(activity: MainActivity, initial: TileConfig, onDismiss: () -> Uni
             SecondaryButton(stringResource(R.string.call_pick_contact), Modifier.fillMaxWidth(), icon = Icons.Filled.Contacts) {
                 activity.launchPicker { pickContact.launch(Unit) }
             }
-            Field(name, { name = it.take(40) }, stringResource(R.string.call_name), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+            Field(name, { name = it.take(40) }, stringResource(R.string.call_name), keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
             Field(
-                phone, { phone = it.take(24) }, stringResource(R.string.call_number), keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                phone, { phone = it.take(24) }, stringResource(R.string.call_number), keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                 isError = phone.isNotBlank() && !PhoneNumbers.isDialable(PhoneNumbers.clean(phone)),
             )
             CarerCard {

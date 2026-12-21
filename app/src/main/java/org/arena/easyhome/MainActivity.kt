@@ -6,6 +6,8 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -189,6 +191,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Android shows a one-time "Viewing full screen" notice. Going full screen on the last setup page
+     * means the carer meets it, not the person.
+     */
+    fun previewFullScreen() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     private fun applySystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (screen.isCarerSide) {
@@ -314,7 +327,10 @@ class MainActivity : ComponentActivity() {
     }
 
     fun callHelp(contact: Contact) {
-        val started = launch(Intents.call(this, contact.phone))
+        val airplane = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+        val simReady = getSystemService(TelephonyManager::class.java)?.simState == TelephonyManager.SIM_STATE_READY
+        // The dialler still opens, because it can offer to turn the radio on, but this is not "calling".
+        val started = launch(Intents.call(this, contact.phone)) && !airplane && simReady
         sos = sos?.copy(call = if (started) Step.DONE else Step.FAILED)
     }
 

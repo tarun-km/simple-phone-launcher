@@ -1,13 +1,17 @@
 package org.arena.easyhome.ui.carer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,6 +56,7 @@ import org.arena.easyhome.R
 import org.arena.easyhome.core.config.HomeConfig
 import org.arena.easyhome.core.config.TrialConfig
 import org.arena.easyhome.core.design.DesignAudit
+import org.arena.easyhome.core.design.HomeLayoutSolver
 import org.arena.easyhome.core.design.Level
 import org.arena.easyhome.core.design.Palette
 import org.arena.easyhome.core.design.Rule
@@ -67,6 +76,7 @@ import org.arena.easyhome.ui.components.HeroCard
 import org.arena.easyhome.ui.components.PictogramRow
 import org.arena.easyhome.ui.components.Pie
 import org.arena.easyhome.ui.home.TileText
+import org.arena.easyhome.ui.home.isTallScript
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
 /** On-phone usage numbers for the carer, mapped to the product's success measures. */
@@ -85,7 +95,7 @@ fun InsightsSection(activity: MainActivity, config: HomeConfig, onBack: () -> Un
 
     CarerScaffold(stringResource(R.string.section_insights), onBack = onBack) {
         Explain(stringResource(R.string.insights_explain))
-        ChoiceRow(stringResource(R.string.insights_period), listOf(7 to stringResource(R.string.days_7), 30 to stringResource(R.string.days_30)), days) { days = it }
+        ChoiceRow(null, listOf(7 to stringResource(R.string.days_7), 30 to stringResource(R.string.days_30)), days) { days = it }
         if (ins == null) {
             Text(stringResource(R.string.loading))
             return@CarerScaffold
@@ -135,11 +145,11 @@ fun InsightsSection(activity: MainActivity, config: HomeConfig, onBack: () -> Un
             Spacer(Modifier.height(8.dp))
             Row {
                 Column(Modifier.weight(1f)) {
-                    BigNumber("${ins.exitsUnplanned}", "", size = androidx.compose.ui.unit.TextUnit(48f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    BigNumber("${ins.exitsUnplanned}", "", size = 48.sp)
                     Explain(stringResource(R.string.insights_exits_unplanned))
                 }
                 Column(Modifier.weight(1f)) {
-                    BigNumber("${ins.exitsBlocked}", "", size = androidx.compose.ui.unit.TextUnit(48f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    BigNumber("${ins.exitsBlocked}", "", size = 48.sp)
                     Explain(stringResource(R.string.insights_exits_blocked))
                 }
             }
@@ -174,6 +184,7 @@ fun InsightsSection(activity: MainActivity, config: HomeConfig, onBack: () -> Un
         EasyCard {
             CardHeader(Icons.Filled.Shield, stringResource(R.string.insights_other))
             Spacer(Modifier.height(4.dp))
+            Explain(stringResource(R.string.insights_stopped, ins.callsStopped))
             Explain(stringResource(R.string.insights_sos, ins.sos))
             Explain(stringResource(R.string.insights_pin_fails, ins.carerFailures))
             Explain(stringResource(R.string.insights_photos, ins.photoViews))
@@ -251,8 +262,13 @@ private fun fmt(v: Double): String = if (v == v.roundToInt().toDouble()) "${v.ro
 @Composable
 fun DesignSection(config: HomeConfig, spec: UiSpec, onBack: () -> Unit) {
     val c = LocalEasyColors.current
-    val report = remember(spec, config.tiles, config.needs) {
-        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.visibleTiles(spec).size)
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current.density
+    val tall = isTallScript()
+    val report = remember(spec, config, window) {
+        val n = config.visibleTiles(spec).size
+        val layout = HomeLayoutSolver.solve((window.width / density).toInt(), (window.height / density).toInt(), spec, n, spec.showDayPlan && config.dayPlan.isNotEmpty(), tall)
+        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, n, layout)
     }
     CarerScaffold(stringResource(R.string.section_design), onBack = onBack) {
         HeroCard {
@@ -269,7 +285,7 @@ fun DesignSection(config: HomeConfig, spec: UiSpec, onBack: () -> Unit) {
             CarerCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val (bg, fg, text) = when (f.level) {
-                        Level.PASS -> Triple(c.accent, c.ink, stringResource(R.string.level_pass))
+                        Level.PASS -> Triple(c.accent, Color.White, stringResource(R.string.level_pass))
                         Level.WARN -> Triple(c.sun, c.ink, stringResource(R.string.level_warn))
                         Level.FAIL -> Triple(c.danger, c.onDanger, stringResource(R.string.level_fail))
                     }
@@ -351,21 +367,23 @@ fun TrialSection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit)
                 )
             }
             if (result != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(result.a to trial.a, result.b to trial.b).forEach { (arm, o) ->
-                        EasyCard(Modifier.weight(1f), padding = 16.dp) {
+                        val wins = result.enoughData && (result.fasterArm == arm.variant || result.steadierArm == arm.variant)
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(c.surface)
+                                .then(if (wins) Modifier.border(4.dp, c.accent, RoundedCornerShape(28.dp)) else Modifier).padding(16.dp),
+                        ) {
                             Text(stringResource(R.string.trial_layout_name, arm.variant), style = MaterialTheme.typography.titleLarge, color = c.ink)
-                            Explain(describe(o))
-                            Spacer(Modifier.height(6.dp))
-                            Text(stringResource(R.string.trial_calls, arm.calls), style = MaterialTheme.typography.bodyLarge, color = c.ink)
-                            Text(
-                                stringResource(R.string.trial_median, arm.medianTimeToCallMs?.let { "${(it / 1000.0).roundToInt()} s" } ?: "–"),
-                                style = MaterialTheme.typography.bodyLarge, color = c.ink,
-                            )
-                            Text(
-                                stringResource(R.string.trial_mistaps, arm.misTapRate?.let { "${(it * 100).roundToInt()}%" } ?: "–"),
-                                style = MaterialTheme.typography.bodyLarge, color = c.ink,
-                            )
+                            Text(describe(o), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                            Spacer(Modifier.height(10.dp))
+                            BigNumber(arm.medianTimeToCallMs?.let { "${(it / 1000.0).roundToInt()}" } ?: "–", stringResource(R.string.unit_seconds), size = 44.sp)
+                            Text(stringResource(R.string.trial_median), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                            Spacer(Modifier.height(8.dp))
+                            BigNumber(arm.misTapRate?.let { "${(it * 100).roundToInt()}" } ?: "–", "%", size = 44.sp)
+                            Text(stringResource(R.string.trial_mistaps), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                            Spacer(Modifier.height(8.dp))
+                            Text(stringResource(R.string.trial_calls, arm.calls), style = MaterialTheme.typography.titleSmall, color = c.ink)
                         }
                     }
                 }

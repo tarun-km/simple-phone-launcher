@@ -200,7 +200,8 @@ fun SosScreen(
                         ),
                     )
                 }
-                if (progress.location != Step.WAITING) {
+                // Where they are only matters to someone whose text arrived.
+                if (progress.location != Step.WAITING && Step.DONE in progress.texts) {
                     StatusLine(progress.location, stringResource(if (progress.location == Step.DONE) R.string.sos_with_location else R.string.sos_without_location))
                 }
             }

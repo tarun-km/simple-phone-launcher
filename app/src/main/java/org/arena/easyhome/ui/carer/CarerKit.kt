@@ -9,12 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -23,22 +24,27 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,42 +54,77 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.arena.easyhome.R
-import org.arena.easyhome.core.design.Palette
-import org.arena.easyhome.core.profile.LayoutKind
+import org.arena.easyhome.core.config.HomeConfig
 import org.arena.easyhome.core.profile.Preset
-import org.arena.easyhome.core.profile.ThemeKind
-import org.arena.easyhome.core.profile.UiSpec
-import org.arena.easyhome.core.time.DayPhase
+import org.arena.easyhome.core.profile.UiSpecResolver
+import org.arena.easyhome.data.PhotoStore
+import org.arena.easyhome.ui.components.Chip
 import org.arena.easyhome.ui.components.IconBadge
-import org.arena.easyhome.ui.theme.EasyColors
+import org.arena.easyhome.ui.home.PhonePreview
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
-/** Every carer screen: title bar with back, then a scrolling column of cards. */
+/** Every carer screen: title bar with back, a scrolling column of cards, and optional buttons pinned below. */
 @Composable
-fun CarerScaffold(title: String, onBack: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun CarerScaffold(
+    title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier,
+    bottom: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) {
     val c = LocalEasyColors.current
-    Column(Modifier.fillMaxSize().background(c.canvas).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = c.ink)
+    Column(Modifier.fillMaxSize().background(c.canvas).then(modifier).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp).clip(CircleShape).background(c.surface)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = c.ink)
+                }
             }
-            Text(title, style = MaterialTheme.typography.headlineMedium, color = c.ink, modifier = Modifier.padding(start = 4.dp))
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = c.ink, modifier = Modifier.padding(start = if (onBack != null) 14.dp else 6.dp).semantics { heading() })
         }
-        val base = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)
         Column(
-            if (scroll) base.verticalScroll(rememberScrollState()) else base,
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             content()
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
+        }
+        if (bottom != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), content = bottom)
         }
     }
+}
+
+@Composable
+fun Field(value: String, onChange: (String) -> Unit, label: String, keyboard: KeyboardOptions = KeyboardOptions.Default, isError: Boolean = false, singleLine: Boolean = true) {
+    val c = LocalEasyColors.current
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = singleLine, isError = isError, keyboardOptions = keyboard,
+        shape = RoundedCornerShape(18.dp), textStyle = MaterialTheme.typography.bodyLarge,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = c.surface, unfocusedContainerColor = c.surface, errorContainerColor = c.surface,
+            focusedBorderColor = c.ink, unfocusedBorderColor = c.inkMuted, focusedLabelColor = c.ink, unfocusedLabelColor = c.inkMuted, cursorColor = c.ink,
+        ),
+    )
+}
+
+/** Deleting always asks first: a mis-tap here would take a person off someone's home screen. */
+@Composable
+fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalEasyColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = c.surface, shape = RoundedCornerShape(28.dp),
+        title = { Text(title) }, text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = c.danger, style = MaterialTheme.typography.labelLarge) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = c.ink, style = MaterialTheme.typography.labelLarge) } },
+    )
+}
+
+@Composable
+fun SectionLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = LocalEasyColors.current.inkMuted, modifier = Modifier.padding(start = 6.dp, top = 6.dp).semantics { heading() })
 }
 
 @Composable
@@ -115,8 +156,11 @@ fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boo
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = c.badge, checkedThumbColor = c.onBadge),
+            checked = checked, onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = c.accent, checkedThumbColor = Color.White, checkedBorderColor = c.accent,
+                uncheckedTrackColor = c.canvas, uncheckedThumbColor = c.inkMuted, uncheckedBorderColor = c.inkMuted,
+            ),
         )
     }
 }
@@ -140,7 +184,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = LocalEasyColors.current
     OutlinedButton(
-        onClick = onClick, enabled = enabled, modifier = modifier.height(52.dp), shape = RoundedCornerShape(26.dp),
+        onClick = onClick, enabled = enabled, modifier = modifier.height(56.dp), shape = RoundedCornerShape(28.dp),
         border = BorderStroke(1.5.dp, c.ink), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink),
     ) {
         if (icon != null) {
@@ -155,13 +199,13 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
 fun StatusRow(ok: Boolean, text: String, action: String? = null, onAction: (() -> Unit)? = null) {
     val c = LocalEasyColors.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(if (ok) c.accent else c.outline), contentAlignment = Alignment.Center) {
-            Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Lock, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
+        Box(Modifier.size(28.dp).clip(CircleShape).background(if (ok) c.accent else c.sun), contentAlignment = Alignment.Center) {
+            Icon(if (ok) Icons.Filled.Check else Icons.Filled.PriorityHigh, contentDescription = null, tint = if (ok) Color.White else c.ink, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge, color = c.ink, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) {
-            SecondaryButton(action, onClick = onAction)
+            TextButton(onClick = onAction) { Text(action, color = c.ink, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -235,65 +279,25 @@ fun presetHow(p: Preset): String = stringResource(
     },
 )
 
-/** A profile choice with a live miniature of the home screen it produces. */
+/** A profile choice, showing this person's own home screen in that profile. */
 @Composable
-fun PresetCard(preset: Preset, spec: UiSpec, selected: Boolean, onClick: () -> Unit) {
+fun PresetCard(preset: Preset, config: HomeConfig, photos: PhotoStore, selected: Boolean, onClick: () -> Unit) {
     val c = LocalEasyColors.current
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = c.surface,
-        border = BorderStroke(if (selected) 4.dp else 1.dp, if (selected) c.accent else c.outline),
+        border = if (selected) BorderStroke(4.dp, c.accent) else null,
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            MiniPreview(spec, Modifier.width(84.dp))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(presetName(preset), style = MaterialTheme.typography.titleLarge, color = c.ink, modifier = Modifier.weight(1f))
-                    if (selected) Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.selected), tint = c.accent)
-                }
-                Text(presetWho(preset), style = MaterialTheme.typography.bodyMedium, color = c.ink, fontWeight = FontWeight.Medium)
-                Text(presetHow(preset), style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
-            }
-        }
-    }
-}
-
-/** A tiny, faithful sketch of the home screen a spec produces: theme, card, tile count and gaps. */
-@Composable
-fun MiniPreview(spec: UiSpec, modifier: Modifier = Modifier) {
-    val p = EasyColors(Palette.of(spec.theme), spec.theme == ThemeKind.HIGH_CONTRAST)
-    val tiles = spec.maxTiles
-    val columns = if (spec.layout == LayoutKind.LIST) 1 else spec.columns
-    val rows = (tiles + columns - 1) / columns
-    val gap = (spec.tileGapDp / 8f).coerceIn(1.5f, 4f).dp
-    Column(
-        modifier.aspectRatio(0.52f).clip(RoundedCornerShape(14.dp)).background(p.canvas).border(1.dp, p.outline, RoundedCornerShape(14.dp)).padding(5.dp),
-        verticalArrangement = Arrangement.spacedBy(gap),
-    ) {
-        Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(p.sky(DayPhase.MORNING).top)) {
-            Box(Modifier.padding(5.dp).width(26.dp).height(7.dp).clip(RoundedCornerShape(3.dp)).background(p.sky(DayPhase.MORNING).ink))
-            Box(Modifier.align(Alignment.BottomStart).padding(5.dp).width(18.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(p.sky(DayPhase.MORNING).ink.copy(alpha = 0.6f)))
-            Box(Modifier.align(Alignment.CenterEnd).padding(5.dp).size(9.dp).clip(CircleShape).background(p.sun))
-        }
-        repeat(rows) { r ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                repeat(columns) { col ->
-                    val index = r * columns + col
-                    if (index < tiles) {
-                        val isSos = index == tiles - 1
-                        Box(
-                            Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(6.dp)).background(if (isSos) p.danger else p.surface)
-                                .border(0.5.dp, p.outline, RoundedCornerShape(6.dp)),
-                        ) {
-                            Box(Modifier.padding(3.dp).size(7.dp).clip(CircleShape).background(if (isSos) p.onDanger else p.badge))
-                        }
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            PhonePreview(config.copy(preset = preset), UiSpecResolver.resolve(preset, config.needs, config.custom), photos, 112.dp)
+            Spacer(Modifier.width(18.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(presetName(preset), style = MaterialTheme.typography.headlineSmall, color = c.ink)
+                Text(presetWho(preset), style = MaterialTheme.typography.titleSmall, color = c.ink)
+                Text(presetHow(preset), style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                if (selected) Chip(stringResource(R.string.selected), c.accent, Color.White)
             }
         }
     }
@@ -301,15 +305,16 @@ fun MiniPreview(spec: UiSpec, modifier: Modifier = Modifier) {
 
 @Composable
 fun BigNote(text: String, color: Color = LocalEasyColors.current.ink) {
-    Text(text, fontSize = 20.sp, color = color, textAlign = TextAlign.Start, lineHeight = 28.sp)
+    Text(text, style = MaterialTheme.typography.headlineLarge, color = color)
 }
 
 @Composable
 fun MenuTile(icon: ImageVector, title: String, detail: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = LocalEasyColors.current
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(24.dp), color = c.surface) {
-        Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             IconBadge(icon, size = 44.dp)
+            Spacer(Modifier.height(4.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 2)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = c.inkMuted, maxLines = 2)
         }

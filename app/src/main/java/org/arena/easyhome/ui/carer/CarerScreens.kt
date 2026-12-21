@@ -1,14 +1,22 @@
 package org.arena.easyhome.ui.carer
 
+import android.Manifest
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Apps
@@ -21,8 +29,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,28 +41,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.arena.easyhome.MainActivity
 import org.arena.easyhome.R
 import org.arena.easyhome.core.config.HomeConfig
-import org.arena.easyhome.core.design.DesignAudit
-import org.arena.easyhome.core.design.Palette
+import org.arena.easyhome.core.config.PhoneNumbers
+import org.arena.easyhome.core.config.TileKind
 import org.arena.easyhome.core.metrics.EventType
 import org.arena.easyhome.core.profile.Activation
 import org.arena.easyhome.core.profile.LayoutKind
 import org.arena.easyhome.core.profile.Preset
 import org.arena.easyhome.core.profile.UiSpec
-import org.arena.easyhome.core.profile.UiSpecResolver
+import org.arena.easyhome.data.PhotoStore
 import org.arena.easyhome.data.PinCheck
 import org.arena.easyhome.platform.Intents
 import org.arena.easyhome.platform.VoiceStatus
+import org.arena.easyhome.platform.has
 import org.arena.easyhome.ui.CarerSection
 import org.arena.easyhome.ui.Screen
-import org.arena.easyhome.ui.components.BigNumber
-import org.arena.easyhome.ui.components.EasyCard
 import org.arena.easyhome.ui.components.HeroCard
+import org.arena.easyhome.ui.home.PhonePreview
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
 @Composable
@@ -78,44 +87,80 @@ fun CarerScreen(activity: MainActivity, config: HomeConfig, spec: UiSpec, sectio
     }
 }
 
+/** Something the carer still has to do, and where to do it. */
+private data class Todo(val text: Int, val go: () -> Unit)
+
 @Composable
 private fun CarerMenu(activity: MainActivity, config: HomeConfig, spec: UiSpec) {
     val c = LocalEasyColors.current
-    val report = remember(spec, config.tiles) {
-        DesignAudit.audit(spec, Palette.of(spec.theme), config.needs, config.visibleTiles(spec).size)
-    }
+    val graph = activity.graph
     val open = { s: CarerSection -> activity.go(Screen.Carer(s)) }
-    CarerScaffold(stringResource(R.string.carer_title), onBack = { activity.go(Screen.Home) }) {
-        HeroCard {
-            Text(config.personName.ifBlank { stringResource(R.string.carer_unnamed) }, style = MaterialTheme.typography.headlineLarge, color = c.ink)
-            Text(presetName(config.preset), style = MaterialTheme.typography.titleMedium, color = c.ink)
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                BigNumber("${report.score}", stringResource(R.string.design_score_unit), color = c.ink)
-                Spacer(Modifier.weight(1f))
-                PrimaryButton(stringResource(R.string.carer_done)) { activity.go(Screen.Home) }
+    val voice by graph.speaker.status.collectAsState()
+    val visible = config.visibleTiles(spec)
+    val hasHelp = visible.any { it.kind == TileKind.SOS }
+    val todos = remember(config, activity.systemTick, voice) {
+        buildList {
+            if (!graph.kiosk.isDefaultHome()) add(Todo(R.string.home_no) { activity.requestHomeRole() })
+            if (!graph.pins.hasPin()) add(Todo(R.string.todo_pin) { open(CarerSection.SAFETY) })
+            if (visible.any { it.kind == TileKind.CALL && !PhoneNumbers.isDialable(it.phone) }) add(Todo(R.string.tiles_missing_number) { open(CarerSection.TILES) })
+            if (!activity.has(Manifest.permission.CALL_PHONE)) add(Todo(R.string.todo_call) { activity.requestPermissions(arrayOf(Manifest.permission.CALL_PHONE)) })
+            if (hasHelp && activity.helpContacts(config).isEmpty()) add(Todo(R.string.todo_help) { open(CarerSection.SOS) })
+            if (hasHelp && !activity.has(Manifest.permission.SEND_SMS)) add(Todo(R.string.todo_sms) { activity.requestPermissions(SosPermissions) })
+            if (spec.speakLabels && (voice == VoiceStatus.LANGUAGE_MISSING || voice == VoiceStatus.NO_ENGINE) && visible.any { it.kind == TileKind.CALL && it.voice.isBlank() }) {
+                add(Todo(R.string.todo_voice) { open(CarerSection.TILES) })
             }
         }
-        val items = listOf(
-            Triple(CarerSection.PROFILE, Icons.Filled.Accessibility, R.string.section_profile) to R.string.section_profile_detail,
-            Triple(CarerSection.TILES, Icons.Filled.Apps, R.string.section_tiles) to R.string.section_tiles_detail,
-            Triple(CarerSection.SOS, Icons.Filled.Warning, R.string.section_sos) to R.string.section_sos_detail,
-            Triple(CarerSection.PLAN, Icons.Filled.Schedule, R.string.section_plan) to R.string.section_plan_detail,
-            Triple(CarerSection.ALBUM, Icons.Filled.PhotoLibrary, R.string.section_album) to R.string.section_album_detail,
-            Triple(CarerSection.INSIGHTS, Icons.Filled.Insights, R.string.section_insights) to R.string.section_insights_detail,
-            Triple(CarerSection.DESIGN, Icons.Filled.Rule, R.string.section_design) to R.string.section_design_detail,
-            Triple(CarerSection.TRIAL, Icons.Filled.Science, R.string.section_trial) to R.string.section_trial_detail,
-            Triple(CarerSection.SHARE, Icons.Filled.QrCode, R.string.section_share) to R.string.section_share_detail,
-            Triple(CarerSection.SAFETY, Icons.Filled.Security, R.string.section_safety) to R.string.section_safety_detail,
-            Triple(CarerSection.LANGUAGE, Icons.Filled.Language, R.string.section_language) to R.string.section_language_detail,
-        )
-        items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { (t, detail) ->
-                    MenuTile(t.second, stringResource(t.third), stringResource(detail), Modifier.weight(1f)) { open(t.first) }
+    }
+    CarerScaffold(stringResource(R.string.carer_title), onBack = { activity.go(Screen.Home) }) {
+        HeroCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(config.personName.ifBlank { stringResource(R.string.carer_unnamed) }, style = MaterialTheme.typography.headlineLarge, color = c.ink)
+                    Text(presetName(config.preset), style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Spacer(Modifier.height(18.dp))
+                    PrimaryButton(stringResource(R.string.carer_done)) { activity.go(Screen.Home) }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                PhonePreview(config, spec, graph.photos, 112.dp)
             }
+        }
+        CarerCard {
+            if (todos.isEmpty()) StatusRow(true, stringResource(R.string.todo_none))
+            else {
+                CardTitle(stringResource(R.string.todo_title))
+                todos.forEach { t -> StatusRow(false, stringResource(t.text), stringResource(R.string.fix), t.go) }
+            }
+        }
+        MenuGroup(
+            R.string.group_person, open,
+            Entry(CarerSection.PROFILE, Icons.Filled.Accessibility, R.string.section_profile, R.string.section_profile_detail),
+            Entry(CarerSection.TILES, Icons.Filled.Apps, R.string.section_tiles, R.string.section_tiles_detail),
+            Entry(CarerSection.ALBUM, Icons.Filled.PhotoLibrary, R.string.section_album, R.string.section_album_detail),
+            Entry(CarerSection.PLAN, Icons.Filled.Schedule, R.string.section_plan, R.string.section_plan_detail),
+        )
+        MenuGroup(
+            R.string.group_safe, open,
+            Entry(CarerSection.SOS, Icons.Filled.Warning, R.string.section_sos, R.string.section_sos_detail),
+            Entry(CarerSection.SAFETY, Icons.Filled.Security, R.string.section_safety, R.string.section_safety_detail),
+        )
+        MenuGroup(
+            R.string.group_learn, open,
+            Entry(CarerSection.INSIGHTS, Icons.Filled.Insights, R.string.section_insights, R.string.section_insights_detail),
+            Entry(CarerSection.TRIAL, Icons.Filled.Science, R.string.section_trial, R.string.section_trial_detail),
+            Entry(CarerSection.DESIGN, Icons.Filled.Rule, R.string.section_design, R.string.section_design_detail),
+            Entry(CarerSection.LANGUAGE, Icons.Filled.Language, R.string.section_language, R.string.section_language_detail),
+        )
+        MenuGroup(R.string.group_share, open, Entry(CarerSection.SHARE, Icons.Filled.QrCode, R.string.section_share, R.string.section_share_detail))
+    }
+}
+
+private data class Entry(val section: CarerSection, val icon: ImageVector, val title: Int, val detail: Int)
+
+@Composable
+private fun MenuGroup(title: Int, open: (CarerSection) -> Unit, vararg entries: Entry) {
+    SectionLabel(stringResource(title))
+    entries.toList().chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { e -> MenuTile(e.icon, stringResource(e.title), stringResource(e.detail), Modifier.weight(1f).fillMaxHeight()) { open(e.section) } }
         }
     }
 }
@@ -198,9 +243,9 @@ fun ImportScreen(activity: MainActivity, current: HomeConfig, incoming: HomeConf
 // ---------- Who it's for ----------
 
 @Composable
-fun ProfilePicker(config: HomeConfig, onChange: (HomeConfig) -> Unit) {
+fun ProfilePicker(config: HomeConfig, photos: PhotoStore, onChange: (HomeConfig) -> Unit) {
     Preset.entries.forEach { p ->
-        PresetCard(p, UiSpecResolver.resolve(p, config.needs), selected = config.preset == p) {
+        PresetCard(p, config, photos, selected = config.preset == p) {
             onChange(config.copy(preset = p))
         }
     }
@@ -228,7 +273,7 @@ private fun ProfileSection(activity: MainActivity, config: HomeConfig, onBack: (
     val update = { next: HomeConfig -> activity.graph.config.update { next } }
     CarerScaffold(stringResource(R.string.section_profile), onBack = onBack) {
         Explain(stringResource(R.string.profile_explain))
-        ProfilePicker(config, update)
+        ProfilePicker(config, activity.graph.photos, update)
         CarerCard {
             CardTitle(stringResource(R.string.custom_title))
             Explain(stringResource(R.string.custom_explain))
@@ -259,18 +304,17 @@ private fun ProfileSection(activity: MainActivity, config: HomeConfig, onBack: (
 }
 
 @Composable
-fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> ChoiceRow(title: String?, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     val c = LocalEasyColors.current
-    Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink)
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
-            FilterChip(
-                selected = value == selected,
-                onClick = { onSelect(value) },
-                label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
-                modifier = Modifier.height(48.dp),
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.badge, selectedLabelColor = c.onBadge),
-            )
+            val on = value == selected
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(if (on) c.badge else c.canvas)
+                    .selectable(selected = on, role = Role.RadioButton) { onSelect(value) }.padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) c.onBadge else c.ink) }
         }
     }
 }
@@ -284,7 +328,7 @@ private fun LanguageSection(activity: MainActivity, config: HomeConfig, onBack: 
         CarerCard {
             CardTitle(stringResource(R.string.language_title))
             ChoiceRow(
-                stringResource(R.string.language_pick),
+                null,
                 listOf("" to stringResource(R.string.language_device), "en" to "English", "hi" to "हिन्दी", "kn" to "ಕನ್ನಡ"),
                 config.languageTag,
             ) { activity.setLanguage(it) }

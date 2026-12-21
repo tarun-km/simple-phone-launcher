@@ -17,10 +17,10 @@ class HomeLayoutTest {
 
     @Test
     fun noProfileEverNeedsScrollingOnAnyCommonScreen() {
-        for (p in Preset.entries) for (n in needs) for ((w, h) in screens) for (plan in listOf(true, false)) {
+        for (p in Preset.entries) for (n in needs) for ((w, h) in screens) for (plan in listOf(true, false)) for (tall in listOf(false, true)) {
             val spec = UiSpecResolver.resolve(p, n)
-            val l = HomeLayoutSolver.solve(w, h, spec, spec.maxTiles, plan && spec.showDayPlan)
-            val where = "$p $n ${w}x$h plan=$plan -> $l"
+            val l = HomeLayoutSolver.solve(w, h, spec, spec.maxTiles, plan && spec.showDayPlan, tall)
+            val where = "$p $n ${w}x$h plan=$plan tall=$tall -> $l"
             assertFalse(where, l.scrolls)
             assertTrue(where, l.tileHeightDp >= HomeLayoutSolver.SMALLEST_TILE)
             val hero = if (l.sideBySide) 0 else l.heroHeightDp + HomeLayoutSolver.SECTION_GAP

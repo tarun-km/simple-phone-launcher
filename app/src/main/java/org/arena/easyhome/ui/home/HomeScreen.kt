@@ -84,7 +84,7 @@ fun HomeScreen(
     config: HomeConfig,
     spec: UiSpec,
     now: LocalDateTime,
-    controller: HomeController,
+    controller: HomeActions,
     photos: PhotoStore,
     onSpeakToday: (String) -> Unit,
     onCarerHold: () -> Unit,
@@ -94,14 +94,15 @@ fun HomeScreen(
     // own font setting is not applied a second time here. Carer screens do follow it.
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
-        Box(Modifier.fillMaxSize().background(c.canvas).deadTaps(controller::onDeadTap)) {
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
+        Box(Modifier.fillMaxSize().background(c.canvas).deadTaps(controller.interactive, controller::onDeadTap)) {
+            BoxWithConstraints(Modifier.fillMaxSize().then(if (controller.interactive) Modifier.windowInsetsPadding(WindowInsets.displayCutout) else Modifier)) {
                 val tiles = config.visibleTiles(spec)
                 val hasPlan = spec.showDayPlan && config.dayPlan.isNotEmpty()
                 val w = maxWidth.value.toInt()
                 val h = maxHeight.value.toInt()
-                val layout = remember(w, h, spec, tiles.size, hasPlan) { HomeLayoutSolver.solve(w, h, spec, tiles.size, hasPlan) }
-                val today: @Composable (Modifier) -> Unit = { m -> TodayCard(config, spec, layout.heroScale, now, onSpeakToday, onCarerHold, m) }
+                val tall = isTallScript()
+                val layout = remember(w, h, spec, tiles.size, hasPlan, tall) { HomeLayoutSolver.solve(w, h, spec, tiles.size, hasPlan, tall) }
+                val today: @Composable (Modifier) -> Unit = { m -> TodayCard(config, spec, layout.heroScale, now, onSpeakToday, onCarerHold, controller.interactive, m) }
                 val plan: @Composable () -> Unit = {
                     when (layout.planMode) {
                         PlanMode.ROUTE -> DayRoute(config.dayPlan, now.toLocalTime(), config.use24h)
@@ -133,6 +134,13 @@ fun HomeScreen(
             controller.calling?.let { CallingOverlay(it, photos, onStop = controller::cancelCall) }
         }
     }
+}
+
+/** Scripts whose lines need extra height. Read from the language in use, not the phone model. */
+@Composable
+fun isTallScript(): Boolean {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    return locale.language in setOf("hi", "mr", "ne", "sa", "kn", "te", "ta", "ml", "bn", "as", "gu", "pa", "or", "si", "th", "my", "km", "ur", "ar", "fa")
 }
 
 // ---------- Today ----------
@@ -180,7 +188,7 @@ fun rememberTodayText(now: LocalDateTime, use24h: Boolean, name: String): TodayT
 @Composable
 fun TodayCard(
     config: HomeConfig, spec: UiSpec, scale: Float, now: LocalDateTime,
-    onSpeak: (String) -> Unit, onCarerHold: () -> Unit, modifier: Modifier = Modifier,
+    onSpeak: (String) -> Unit, onCarerHold: () -> Unit, interactive: Boolean, modifier: Modifier = Modifier,
 ) {
     val c = LocalEasyColors.current
     val t = rememberTodayText(now, config.use24h, config.personName)
@@ -215,6 +223,7 @@ fun TodayCard(
                     if (progress.value < 0.25f) onSpeak(t.spoken)
                     holding = false
                 },
+                enabled = interactive,
             ),
     ) {
         // Sky and the word for the part of the day, together, on the right.
@@ -225,11 +234,13 @@ fun TodayCard(
             SkyArt(DayClock.sunProgress(now.toLocalTime()), t.phase, Modifier.fillMaxWidth().height((78 * scale).dp))
             if (spec.showTimeOfDayWords) FitText(t.phaseWord, 21f * scale.coerceAtLeast(.85f), sky.ink, align = TextAlign.Center, weight = FontWeight.SemiBold)
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.Center) {
+        val tall = isTallScript()
+        fun line(sp: Float) = Modifier.height(HomeLayoutSolver.lineHeight(sp, tall).dp)
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = HomeLayoutSolver.HERO_PADDING.dp), verticalArrangement = Arrangement.Center) {
             val beside = Modifier.fillMaxWidth().padding(end = (112 * scale).dp)
-            FitText(t.greeting, 20f * scale.coerceAtLeast(.9f), sky.ink, beside)
-            FitText(t.weekday, spec.weekdaySp * scale, sky.ink, beside, weight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.Bottom) {
+            FitText(t.greeting, HomeLayoutSolver.GREETING_SP * scale, sky.ink, beside.then(line(HomeLayoutSolver.GREETING_SP * scale)))
+            FitText(t.weekday, spec.weekdaySp * scale, sky.ink, beside.then(line(spec.weekdaySp * scale)), weight = FontWeight.SemiBold)
+            Row(Modifier.height(HomeLayoutSolver.clockHeight(spec.clockSp * scale).dp), verticalAlignment = Alignment.Bottom) {
                 Text(
                     t.time, color = sky.ink, maxLines = 1, softWrap = false,
                     fontSize = (spec.clockSp * scale).sp, lineHeight = (spec.clockSp * scale * 1.02f).sp, letterSpacing = (-1.5).sp,
@@ -242,7 +253,7 @@ fun TodayCard(
                     )
                 }
             }
-            FitText(t.date, spec.dateSp * scale, sky.ink, Modifier.fillMaxWidth().padding(end = 44.dp))
+            FitText(t.date, spec.dateSp * scale, sky.ink, Modifier.fillMaxWidth().padding(end = 44.dp).then(line(spec.dateSp * scale)))
         }
         // The one hint that this card talks.
         Box(
@@ -362,7 +373,7 @@ fun PlanLine(plan: List<PlanItem>, now: LocalTime, use24h: Boolean) {
 @Composable
 private fun TileArea(
     layout: HomeLayout, spec: UiSpec, tiles: List<TileConfig>,
-    controller: HomeController, photos: PhotoStore, modifier: Modifier,
+    controller: HomeActions, photos: PhotoStore, modifier: Modifier,
 ) {
     val gap = layout.gapDp.dp
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {

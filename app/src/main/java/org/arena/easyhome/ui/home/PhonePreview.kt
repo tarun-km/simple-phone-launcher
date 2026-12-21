@@ -22,6 +22,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import org.arena.easyhome.R
 import org.arena.easyhome.core.config.HomeConfig
+import org.arena.easyhome.core.profile.Activation
 import org.arena.easyhome.core.profile.UiSpec
 import org.arena.easyhome.data.PhotoStore
 import org.arena.easyhome.ui.theme.EasyHomeTheme
@@ -36,6 +37,11 @@ fun PhonePreview(config: HomeConfig, spec: UiSpec, photos: PhotoStore, width: Dp
     val frame = width * 0.03f
     val inner = width - frame * 2
     val label = stringResource(R.string.preview_description)
+    // The hear-then-tap profile is shown mid-way, with a tile waiting for its second tap.
+    val actions = remember(config, spec) {
+        val waiting = if (spec.activation == Activation.SPEAK_THEN_TAP) config.visibleTiles(spec).firstOrNull()?.id else null
+        object : HomeActions { override val armedTile = waiting }
+    }
     // A fixed morning, so previews of different profiles can be compared side by side.
     val now = remember { LocalDate.now().atTime(LocalTime.of(9, 20)) }
     Box(
@@ -46,7 +52,7 @@ fun PhonePreview(config: HomeConfig, spec: UiSpec, photos: PhotoStore, width: Dp
         CompositionLocalProvider(LocalDensity provides Density(density.density * (inner.value / SCREEN_W), 1f)) {
             EasyHomeTheme(spec) {
                 Box(Modifier.fillMaxSize()) {
-                    HomeScreen(config, spec, now, PreviewActions, photos, onSpeakToday = {}, onCarerHold = {})
+                    HomeScreen(config, spec, now, actions, photos, onSpeakToday = {}, onCarerHold = {})
                 }
             }
         }

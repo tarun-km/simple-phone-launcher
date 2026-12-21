@@ -84,14 +84,15 @@ import org.arena.easyhome.ui.theme.LocalEasyColors
  * is easier to notice than a small ring under a finger.
  */
 @Composable
-fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeController, photos: PhotoStore, modifier: Modifier) {
+fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeActions, photos: PhotoStore, modifier: Modifier) {
     val c = LocalEasyColors.current
     val context = LocalContext.current
     val isSos = tile.kind == TileKind.SOS
     val hold = isSos || spec.activation == Activation.HOLD
     val holdMs = if (isSos) spec.sosHoldMillis else spec.holdMillis
     val armed = controller.armedTile == tile.id
-    val otherArmed = controller.armedTile != null && !armed
+    // Help never fades: it must look ready at every moment.
+    val otherArmed = controller.armedTile != null && !armed && !isSos
     val label = remember(tile, LocalConfiguration.current) { TileText.label(context, tile) }
 
     var holding by remember { mutableStateOf(false) }
@@ -146,6 +147,7 @@ fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeCont
                 onHoldStart = { holding = true },
                 onHoldComplete = { holding = false; controller.onHoldComplete(tile) },
                 onHoldCancel = { holding = false; controller.onHoldCancelled(tile) },
+                enabled = controller.interactive,
             ),
     ) {
         // Help keeps its words readable while the fill rises behind them.
@@ -153,14 +155,14 @@ fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeCont
         when (tile.kind) {
             TileKind.CALL -> {
                 val photo by produceState<ImageBitmap?>(null, tile.photo) { value = photos.load(tile.photo) }
-                PictureTile(photo.takeIf { spec.showPhotosInTiles }, label, hint, spec, wide, Icons.Filled.Call, c.accent, if (c.isDark) Color.Black else Color.White) {
+                PictureTile(photo.takeIf { spec.showPhotosInTiles }, label, hint, spec, wide, if (armed && !wide) null else Icons.Filled.Call, c.accent, if (c.isDark) Color.Black else Color.White) {
                     Monogram(label, it)
                 }
             }
             TileKind.PHOTOS -> {
                 val album by photos.album.collectAsState()
                 val latest by produceState<ImageBitmap?>(null, album) { value = album.lastOrNull()?.let { photos.load(it) } }
-                PictureTile(latest, label, hint, spec, wide, if (latest != null) TileText.icon(tile.kind) else null, c.badge, c.onBadge) {
+                PictureTile(latest, label, hint, spec, wide, if (latest != null && (wide || !armed)) TileText.icon(tile.kind) else null, c.badge, c.onBadge) {
                     BigIcon(TileText.icon(tile.kind), it)
                 }
             }
@@ -228,20 +230,19 @@ private fun PictureTile(
             Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.45f))
             // Only behind the name: a fade that covers the face defeats the point of the photo.
             Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (hint.isEmpty()) 92.dp else 112.dp)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (hint.isEmpty()) 84.dp else 106.dp)
                     .background(Brush.verticalGradient(0f to Color.Transparent, .5f to Color(0xA6101114), 1f to Color(0xEB101114))),
             )
         } else {
             Box(Modifier.padding(16.dp)) { fallback(64.dp) }
         }
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f).padding(end = 6.dp, bottom = 4.dp)) {
-                val ink = if (photo != null) Color.White else c.ink
-                FitText(label, size, ink, weight = FontWeight.Bold)
-                if (hint.isNotEmpty()) FitText(hint, 18f, ink)
-            }
-            if (badge != null) RoundBadge(badge, badgeColor, badgeTint, 50.dp)
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 14.dp, bottom = 12.dp)) {
+            val ink = if (photo != null) Color.White else c.ink
+            FitText(label, size, ink, weight = FontWeight.Bold)
+            if (hint.isNotEmpty()) FitText(hint, 18f, ink)
         }
+        // Top corner, so the name has the whole width: long names and longer languages stay large.
+        if (badge != null) Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) { RoundBadge(badge, badgeColor, badgeTint, 46.dp) }
     }
 }
 

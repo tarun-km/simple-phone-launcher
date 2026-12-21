@@ -89,6 +89,11 @@ class Kiosk(private val context: Context) {
     private val admin = ComponentName(context, EasyHomeAdminReceiver::class.java)
 
     fun isDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Do not resolve the HOME intent here: package visibility hides other launchers from us, so
+            // the answer would always be "EasyHome", even when it is not.
+            context.getSystemService(RoleManager::class.java)?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+        }
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val info = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         return info?.activityInfo?.packageName == context.packageName

@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,7 +86,7 @@ fun ShareSection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit)
         }
         CarerCard {
             CardTitle(stringResource(R.string.share_apply_title))
-            OutlinedTextField(pasted, { pasted = it.trim(); error = null }, label = { Text(stringResource(R.string.share_paste)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            Field(pasted, { pasted = it.trim(); error = null }, stringResource(R.string.share_paste))
             error?.let { Text(it, color = LocalEasyColors.current.danger) }
             PrimaryButton(stringResource(R.string.share_apply), enabled = pasted.isNotBlank()) {
                 if (activity.openSetupLink(pasted) != null) error = badLink
@@ -145,6 +144,7 @@ fun SafetySection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit
     @Suppress("UNUSED_VARIABLE") val tick = activity.systemTick
     val kiosk = activity.graph.kiosk
     val scope = rememberCoroutineScope()
+    var showStrong by remember { mutableStateOf(false) }
     var changingPin by remember { mutableStateOf(false) }
     var confirmRelease by remember { mutableStateOf(false) }
     val saved = stringResource(R.string.saved)
@@ -164,6 +164,11 @@ fun SafetySection(activity: MainActivity, config: HomeConfig, onBack: () -> Unit
                 }
                 SecondaryButton(stringResource(R.string.strong_release)) { confirmRelease = true }
             } else {
+                if (!showStrong) {
+                    SecondaryButton(stringResource(R.string.strong_show)) { showStrong = true }
+                    return@CarerCard
+                }
+                Explain(stringResource(R.string.strong_steps))
                 Text(kiosk.adbCommand, fontFamily = FontFamily.Monospace, color = c.ink, style = MaterialTheme.typography.bodyMedium)
                 SecondaryButton(stringResource(R.string.share_copy), icon = Icons.Filled.ContentCopy) {
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("adb", kiosk.adbCommand))

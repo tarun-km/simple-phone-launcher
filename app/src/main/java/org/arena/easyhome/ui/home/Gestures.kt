@@ -22,7 +22,8 @@ fun Modifier.easyGestures(
     onHoldStart: () -> Unit,
     onHoldComplete: () -> Unit,
     onHoldCancel: () -> Unit,
-): Modifier = pointerInput(key, hold, holdMillis) {
+    enabled: Boolean = true,
+): Modifier = if (!enabled) this else pointerInput(key, hold, holdMillis) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         down.consume()
@@ -48,7 +49,7 @@ fun Modifier.easyGestures(
 }
 
 /** Counts taps that land on nothing: a sign the layout is confusing or targets are too small. */
-fun Modifier.deadTaps(onDeadTap: () -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.deadTaps(enabled: Boolean, onDeadTap: () -> Unit): Modifier = if (!enabled) this else pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
         if (!down.isConsumed) onDeadTap()

@@ -28,20 +28,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,7 +56,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import java.util.UUID
@@ -70,12 +65,13 @@ import org.arena.easyhome.R
 import org.arena.easyhome.core.config.ConfigIssue
 import org.arena.easyhome.core.config.ConfigValidator
 import org.arena.easyhome.core.config.HomeConfig
-import org.arena.easyhome.core.config.PhoneNumbers
 import org.arena.easyhome.core.config.TileConfig
 import org.arena.easyhome.core.config.TileKind
 import org.arena.easyhome.core.profile.UiSpec
 import org.arena.easyhome.data.PhotoStore
+import org.arena.easyhome.ui.components.HeroCard
 import org.arena.easyhome.ui.components.IconBadge
+import org.arena.easyhome.ui.home.PhonePreview
 import org.arena.easyhome.ui.home.TileText
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
@@ -112,10 +108,17 @@ fun TilesSection(activity: MainActivity, config: HomeConfig, spec: UiSpec, onBac
     var pickingApp by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     val update = { t: (HomeConfig) -> HomeConfig -> activity.graph.config.update(t) }
+    val shownIds = config.visibleTiles(spec).map { it.id }
+    var deleting by remember { mutableStateOf<TileConfig?>(null) }
     val issues = remember(config, spec) { ConfigValidator.issues(config, spec.maxTiles) }
 
     CarerScaffold(stringResource(R.string.section_tiles), onBack = onBack) {
-        Explain(stringResource(R.string.tiles_explain, spec.maxTiles))
+        HeroCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tiles_explain, spec.maxTiles), style = MaterialTheme.typography.bodyLarge, color = c.ink, modifier = Modifier.weight(1f).padding(end = 14.dp))
+                PhonePreview(config, spec, activity.graph.photos, 104.dp)
+            }
+        }
         if (ConfigIssue.TOO_MANY_TILES_FOR_PROFILE in issues) {
             Text(stringResource(R.string.tiles_too_many, spec.maxTiles), color = c.danger, style = MaterialTheme.typography.titleMedium)
         }
@@ -125,22 +128,33 @@ fun TilesSection(activity: MainActivity, config: HomeConfig, spec: UiSpec, onBac
         config.tiles.forEachIndexed { index, tile ->
             TileRow(
                 tile = tile,
-                shown = index < spec.maxTiles,
+                shown = tile.id in shownIds,
                 photos = activity.graph.photos,
                 onEdit = { if (tile.kind == TileKind.APP) pickingApp = true.also { editing = tile } else editing = tile },
                 onUp = if (index > 0) ({ update { it.copy(tiles = it.tiles.toMutableList().apply { add(index - 1, removeAt(index)) }) } }) else null,
                 onDown = if (index < config.tiles.lastIndex) ({ update { it.copy(tiles = it.tiles.toMutableList().apply { add(index + 1, removeAt(index)) }) } }) else null,
-                onDelete = {
-                    activity.graph.photos.delete(tile.photo)
-                    update { it.copy(tiles = it.tiles.filterNot { t -> t.id == tile.id }) }
-                },
+                onDelete = { deleting = tile },
             )
         }
         PrimaryButton(stringResource(R.string.tiles_add), Modifier.fillMaxWidth(), icon = Icons.Filled.Add) { adding = true }
     }
 
+    deleting?.let { tile ->
+        val label = TileText.label(context, tile)
+        ConfirmDialog(
+            stringResource(R.string.delete_tile_title, label), stringResource(R.string.delete_tile_text), stringResource(R.string.delete),
+            onConfirm = {
+                activity.graph.photos.delete(tile.photo)
+                activity.graph.voices.delete(tile.voice)
+                update { it.copy(tiles = it.tiles.filterNot { t -> t.id == tile.id }) }
+            },
+            onDismiss = { deleting = null },
+        )
+    }
+
     if (adding) {
         AlertDialog(
+            containerColor = c.surface,
             onDismissRequest = { adding = false },
             confirmButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } },
             title = { Text(stringResource(R.string.tiles_add)) },
@@ -249,77 +263,6 @@ private fun TileRow(
     }
 }
 
-/** A person to call: name, number and photo. Contacts and photos are picked, never read in bulk. */
-@Composable
-fun CallEditor(activity: MainActivity, initial: TileConfig, onDismiss: () -> Unit, onSave: (TileConfig) -> Unit) {
-    val c = LocalEasyColors.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val photos = activity.graph.photos
-    var name by remember { mutableStateOf(initial.label) }
-    var phone by remember { mutableStateOf(initial.phone) }
-    var photo by remember { mutableStateOf(initial.photo) }
-    val preview by produceState<ImageBitmap?>(null, photo) { value = photos.load(photo) }
-
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            photos.import(uri, PhotoStore.TILE_PREFIX)?.let { new ->
-                if (photo != initial.photo) photos.delete(photo)
-                photo = new
-            }
-        }
-    }
-    val pickContact = rememberLauncherForActivityResult(PickPhoneContact()) { uri ->
-        val picked = uri?.let { readPickedContact(context, it) } ?: return@rememberLauncherForActivityResult
-        if (name.isBlank()) name = picked.name
-        phone = picked.phone
-        if (photo.isBlank() && picked.photoUri != null) scope.launch {
-            photos.import(picked.photoUri, PhotoStore.TILE_PREFIX)?.let { photo = it }
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.call_editor_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SecondaryButton(stringResource(R.string.call_pick_contact), Modifier.fillMaxWidth(), icon = Icons.Filled.Contacts) {
-                    activity.launchPicker { pickContact.launch(Unit) }
-                }
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-                    label = { Text(stringResource(R.string.call_name)) }, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = phone, onValueChange = { phone = it.take(24) }, singleLine = true,
-                    label = { Text(stringResource(R.string.call_number)) }, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    isError = phone.isNotBlank() && !PhoneNumbers.isDialable(PhoneNumbers.clean(phone)),
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val p = preview
-                    if (p != null) {
-                        Image(p, null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(CircleShape))
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    SecondaryButton(stringResource(if (p == null) R.string.call_add_photo else R.string.call_change_photo), icon = Icons.Filled.Photo) {
-                        activity.launchPicker { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    }
-                }
-                Explain(stringResource(R.string.call_photo_explain))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(initial.copy(label = name.trim(), phone = PhoneNumbers.clean(phone), photo = photo)) },
-                enabled = name.isNotBlank() && PhoneNumbers.isDialable(PhoneNumbers.clean(phone)),
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-        containerColor = c.surface,
-    )
-}
-
 private data class AppEntry(val pkg: String, val label: String, val icon: ImageBitmap?)
 
 @Composable
@@ -380,6 +323,10 @@ fun AlbumSection(activity: MainActivity, onBack: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
         scope.launch { uris.forEach { photos.import(it, PhotoStore.ALBUM_PREFIX) } }
     }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    deleting?.let { name ->
+        ConfirmDialog(stringResource(R.string.delete_photo_title), stringResource(R.string.delete_photo_text), stringResource(R.string.delete), onConfirm = { photos.delete(name) }, onDismiss = { deleting = null })
+    }
     CarerScaffold(stringResource(R.string.section_album), onBack = onBack) {
         Explain(stringResource(R.string.album_explain))
         PrimaryButton(stringResource(R.string.album_add), Modifier.fillMaxWidth(), icon = Icons.Filled.Add) {
@@ -393,9 +340,9 @@ fun AlbumSection(activity: MainActivity, onBack: () -> Unit) {
                     Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(c.outline)) {
                         bmp?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f)) }
                         IconButton(
-                            onClick = { photos.delete(name) },
-                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(40.dp).clip(CircleShape).background(c.surface),
-                        ) { Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = c.danger) }
+                            onClick = { deleting = name },
+                            modifier = Modifier.align(Alignment.TopEnd).size(48.dp).padding(7.dp).clip(CircleShape).background(c.surface),
+                        ) { Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = c.danger, modifier = Modifier.size(20.dp)) }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

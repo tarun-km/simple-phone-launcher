@@ -178,7 +178,6 @@
     <string name="call_name">Name</string>
     <string name="call_number">Phone number</string>
     <string name="call_add_photo">Add photo</string>
-    <string name="call_change_photo">Change photo</string>
     <string name="call_photo_explain">A clear face photo works best. It stays on this phone.</string>
     <string name="app_pick_title">Choose one app</string>
     <string name="album_explain">The Photos tile opens this album: one photo at a time, with big arrows and no menus.</string>
@@ -212,11 +211,10 @@
 
     <!-- Insights -->
     <string name="insights_explain">How the home screen is used. Everything is counted on this phone only; nothing is sent anywhere.</string>
-    <string name="insights_period">Period</string>
     <string name="insights_calls">Calls</string>
     <string name="unit_calls">calls</string>
     <string name="insights_time_to_call">Time to call</string>
-    <string name="unit_seconds">s</string>
+    <string name="unit_seconds">sec</string>
     <string name="insights_no_calls">No calls yet</string>
     <string name="insights_under_minute">%1$d%% of calls placed within a minute</string>
     <string name="insights_goal_call">Goal: 8 in 10 calls within a minute, without help.</string>
@@ -289,9 +287,9 @@
     <string name="trial_layout_name">Layout %1$s</string>
     <string name="trial_current_layout">Current layout</string>
     <string name="trial_tiles_n">%1$d tiles</string>
-    <string name="trial_calls">Calls: %1$d</string>
-    <string name="trial_median">Time to call: %1$s</string>
-    <string name="trial_mistaps">Missed touches: %1$s</string>
+    <string name="trial_calls">%1$d calls</string>
+    <string name="trial_median">to place a call</string>
+    <string name="trial_mistaps">missed touches</string>
     <string name="trial_not_enough">Not enough use yet to compare. Each layout needs %1$d calls on %2$d different days.</string>
     <string name="trial_faster">Layout %1$s led to faster calls.</string>
     <string name="trial_steadier">Layout %1$s had fewer missed touches.</string>
@@ -303,7 +301,7 @@
     <!-- Share -->
     <string name="share_explain">Set up another phone in seconds: scan this code with its camera, or send the link. Photos stay on this phone.</string>
     <string name="share_qr_description">Setup QR code</string>
-    <string name="share_what">The link holds every setting except photos (%1$d characters).</string>
+    <string name="share_what">The link holds everything except photos and voice recordings (%1$d characters). It contains phone numbers, so send it only to family.</string>
     <string name="share_send">Send link</string>
     <string name="share_copy">Copy</string>
     <string name="share_apply_title">Apply a setup link</string>
@@ -319,7 +317,7 @@
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_detail">Useful on a charger as a day clock. Uses more battery.</string>
     <string name="strong_title">Strong lock</string>
-    <string name="strong_explain">Optional. Makes EasyHome the only app, with no notifications or recent apps, while calls and the tiles still work. It needs a one-time setup from a computer over USB, on a phone with no accounts added:</string>
+    <string name="strong_explain">Optional. Makes EasyHome the only app, with no notifications or recent apps, while calls and the tiles still work. It needs a one-time setup from a computer.</string>
     <string name="strong_switch">Lock to EasyHome</string>
     <string name="strong_switch_detail">Carer settings unlock it while open</string>
     <string name="strong_release">Remove strong lock</string>
@@ -366,4 +364,53 @@
     <string name="setup_done_title">All set</string>
     <string name="setup_done_detail">Hand the phone over. Watch the first call together, then check Insights after a few days.</string>
     <string name="setup_finish">Open the home screen</string>
+
+    <!-- Carer: to-do list, groups, previews -->
+    <string name="preview_description">Preview of the home screen</string>
+    <string name="fix">Fix</string>
+    <string name="todo_title">Still to do</string>
+    <string name="todo_none">Everything is set up</string>
+    <string name="todo_pin">No carer PIN yet</string>
+    <string name="todo_call">Calls need two taps until allowed</string>
+    <string name="todo_help">Nobody is set to get help</string>
+    <string name="todo_sms">Help texts are not allowed yet</string>
+    <string name="todo_voice">No voice for this language. Record the names yourself.</string>
+    <string name="group_person">Their screen</string>
+    <string name="group_safe">Keeping them safe</string>
+    <string name="group_learn">Making it better</string>
+    <string name="group_share">Another phone</string>
+    <string name="delete_tile_title">Remove %1$s?</string>
+    <string name="delete_tile_text">The tile, its photo and its recording are deleted from this phone.</string>
+    <string name="delete_photo_title">Remove this photo?</string>
+    <string name="delete_photo_text">It is taken out of this album. The original in the gallery stays.</string>
+
+    <!-- Carer: recorded names -->
+    <string name="voice_record_title">Their name in your voice</string>
+    <string name="voice_record_explain">The phone plays this instead of a computer voice. Say it the way you do at home.</string>
+    <string name="voice_record">Record</string>
+    <string name="voice_record_again">Record again</string>
+    <string name="voice_recording">Listening… tap to stop</string>
+    <string name="voice_play">Play</string>
+
+    <!-- Carer: a ready-made day -->
+    <string name="usual_title">Start with a usual day</string>
+    <string name="usual_explain">Seven common steps you can change one by one.</string>
+    <string name="usual_use">Use this day</string>
+    <string name="usual_medicine">Medicine</string>
+    <string name="usual_breakfast">Breakfast</string>
+    <string name="usual_walk">Walk</string>
+    <string name="usual_lunch">Lunch</string>
+    <string name="usual_rest">Rest</string>
+    <string name="usual_dinner">Dinner</string>
+    <string name="usual_sleep">Sleep</string>
+
+    <string name="insights_stopped">Calls stopped in time: %1$d</string>
+    <string name="strong_show">Show how</string>
+    <string name="strong_steps">Reset the phone, skip adding any account, install EasyHome, turn on USB debugging, connect a computer that has adb, and run:</string>
+    <string name="setup_full_screen">If Android says “Viewing full screen”, tap Got it now so they never see it.</string>
+    <string name="demo_one">Priya</string>
+    <string name="demo_two">Ravi</string>
+    <string name="discard_title">Leave without saving?</string>
+    <string name="discard_text">What you changed for this person will be lost.</string>
+    <string name="discard">Leave</string>
 </resources>

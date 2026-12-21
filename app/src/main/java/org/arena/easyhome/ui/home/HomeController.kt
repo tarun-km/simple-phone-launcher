@@ -24,17 +24,18 @@ import org.arena.easyhome.ui.Screen
  * What happens when the person touches the home screen. All of the safety rules live here:
  * repeat taps ignored, speak-before-open, hold-to-open, and every slip counted for the carer.
  */
-class HomeController(private val activity: MainActivity) {
+class HomeController(private val activity: MainActivity) : HomeActions {
+    override val interactive = true
     private val graph = activity.graph
 
-    var armedTile by mutableStateOf<String?>(null)
+    override var armedTile by mutableStateOf<String?>(null)
         private set
     /** Bumped on every action; the screen edge flashes for people who cannot hear the voice. */
-    var flashTick by mutableIntStateOf(0)
+    override var flashTick by mutableIntStateOf(0)
         private set
 
     /** Set for the two seconds between tapping a person and the call starting. */
-    var calling by mutableStateOf<TileConfig?>(null)
+    override var calling by mutableStateOf<TileConfig?>(null)
         private set
 
     private var armedAt = 0L
@@ -51,7 +52,7 @@ class HomeController(private val activity: MainActivity) {
         if (!graph.voices.play(tile.voice)) speak(text)
     }
 
-    fun onPress(tile: TileConfig) {
+    override fun onPress(tile: TileConfig) {
         graph.events.log(EventType.TILE_PRESS, tile.id)
         val spec = spec()
         // In hold mode the name is said while the ring fills, so the person knows what they are holding.
@@ -60,7 +61,7 @@ class HomeController(private val activity: MainActivity) {
         }
     }
 
-    fun onTap(tile: TileConfig) {
+    override fun onTap(tile: TileConfig) {
         val spec = spec()
         val now = now()
         if (now - lastActionAt < spec.debounceMillis) {
@@ -82,14 +83,14 @@ class HomeController(private val activity: MainActivity) {
         graph.events.log(EventType.LABEL_SPOKEN, tile.id)
     }
 
-    fun onConfirmExpired(tileId: String) {
+    override fun onConfirmExpired(tileId: String) {
         if (armedTile == tileId) {
             armedTile = null
             graph.events.log(EventType.CONFIRM_EXPIRED, tileId)
         }
     }
 
-    fun onHoldComplete(tile: TileConfig) {
+    override fun onHoldComplete(tile: TileConfig) {
         if (now() - lastActionAt < spec().debounceMillis) {
             graph.events.log(EventType.TAP_FILTERED, tile.id)
             return
@@ -97,14 +98,14 @@ class HomeController(private val activity: MainActivity) {
         activate(tile)
     }
 
-    fun onHoldCancelled(tile: TileConfig) {
+    override fun onHoldCancelled(tile: TileConfig) {
         graph.events.log(EventType.HOLD_CANCELLED, tile.id)
     }
 
     /** TalkBack double-tap: already a deliberate action, so it opens directly. */
-    fun onAccessibilityClick(tile: TileConfig) = activate(tile)
+    override fun onAccessibilityClick(tile: TileConfig) = activate(tile)
 
-    fun onDeadTap() {
+    override fun onDeadTap() {
         graph.events.log(EventType.DEAD_TAP)
         armedTile = null
     }
@@ -114,7 +115,7 @@ class HomeController(private val activity: MainActivity) {
         calling = null
     }
 
-    fun cancelCall() {
+    override fun cancelCall() {
         val tile = calling ?: return
         calling = null
         graph.speaker.stop()

@@ -39,18 +39,28 @@ object HomeLayoutSolver {
     const val LINE_HEIGHT = 60
     const val SMALLEST_TILE = 72
 
-    /** Today card height at full size: greeting, weekday, clock and date lines plus padding. */
-    fun heroHeight(spec: UiSpec, scale: Float): Int =
-        ((20 * 1.3f + spec.weekdaySp * 1.15f + spec.clockSp * 1.05f + spec.dateSp * 1.3f) * scale + 32).roundToInt()
+    const val HERO_PADDING = 12
+    const val GREETING_SP = 20
+
+    /** Room for one line of words. Devanagari, Kannada and similar scripts stack marks above and below the letters. */
+    fun lineHeight(sizeSp: Float, tallScript: Boolean): Float = sizeSp * if (tallScript) 1.55f else 1.28f
+
+    /** Digits have nothing above or below them in any language here. */
+    fun clockHeight(sizeSp: Float): Float = sizeSp * 1.08f
+
+    /** Today card height: greeting, weekday, clock and date lines plus padding. The app gives each line exactly this room. */
+    fun heroHeight(spec: UiSpec, scale: Float, tallScript: Boolean = false): Int =
+        (lineHeight(GREETING_SP * scale, tallScript) + lineHeight(spec.weekdaySp * scale, tallScript) +
+            clockHeight(spec.clockSp * scale) + lineHeight(spec.dateSp * scale, tallScript) + 2 * HERO_PADDING + 2).roundToInt()
 
     private data class Try(val plan: PlanMode, val scale: Float)
 
     private val ladder = listOf(
         Try(PlanMode.ROUTE, 1f), Try(PlanMode.ROUTE, .88f), Try(PlanMode.LINE, 1f), Try(PlanMode.LINE, .85f),
-        Try(PlanMode.LINE, .72f), Try(PlanMode.HIDDEN, .85f), Try(PlanMode.HIDDEN, .72f), Try(PlanMode.HIDDEN, .6f),
+        Try(PlanMode.LINE, .72f), Try(PlanMode.HIDDEN, .85f), Try(PlanMode.HIDDEN, .72f), Try(PlanMode.HIDDEN, .6f), Try(PlanMode.HIDDEN, .54f),
     )
 
-    fun solve(widthDp: Int, heightDp: Int, spec: UiSpec, tileCount: Int, hasPlan: Boolean): HomeLayout {
+    fun solve(widthDp: Int, heightDp: Int, spec: UiSpec, tileCount: Int, hasPlan: Boolean, tallScript: Boolean = false): HomeLayout {
         val inner = heightDp - 2 * PADDING
         val side = widthDp > heightDp && widthDp >= 480
         val columns = when {
@@ -64,19 +74,19 @@ object HomeLayoutSolver {
         val steps = ladder.filter { hasPlan || it.plan == PlanMode.HIDDEN || it.scale == 1f }.map { if (hasPlan) it else it.copy(plan = PlanMode.HIDDEN) }.distinct()
 
         for (gap in listOf(spec.tileGapDp, minGap).distinct()) {
-            for (step in steps) solveStep(inner, heightDp, spec, side, columns, rows, gap, step, spec.tileMinHeightDp)?.let { return it }
+            for (step in steps) solveStep(inner, heightDp, spec, side, columns, rows, gap, step, spec.tileMinHeightDp, tallScript)?.let { return it }
         }
         for (floor in listOf(96, 84, SMALLEST_TILE)) for (step in steps) {
-            solveStep(inner, heightDp, spec, side, columns, rows, minGap, step, floor)?.let { return it }
+            solveStep(inner, heightDp, spec, side, columns, rows, minGap, step, floor, tallScript)?.let { return it }
         }
         val last = steps.last()
-        val hero = heroHeight(spec, last.scale)
+        val hero = heroHeight(spec, last.scale, tallScript)
         val used = (if (side) 0 else hero + SECTION_GAP) + rows * SMALLEST_TILE + (rows - 1) * minGap + 2 * PADDING
         return HomeLayout(side, columns, rows, last.scale, hero, last.plan, minGap, SMALLEST_TILE, used, heightDp, scrolls = true)
     }
 
-    private fun solveStep(inner: Int, screen: Int, spec: UiSpec, side: Boolean, columns: Int, rows: Int, gap: Int, step: Try, minTile: Int): HomeLayout? {
-        val hero = heroHeight(spec, step.scale)
+    private fun solveStep(inner: Int, screen: Int, spec: UiSpec, side: Boolean, columns: Int, rows: Int, gap: Int, step: Try, minTile: Int, tallScript: Boolean): HomeLayout? {
+        val hero = heroHeight(spec, step.scale, tallScript)
         val plan = when (step.plan) {
             PlanMode.ROUTE -> ROUTE_HEIGHT + SECTION_GAP
             PlanMode.LINE -> LINE_HEIGHT + SECTION_GAP
