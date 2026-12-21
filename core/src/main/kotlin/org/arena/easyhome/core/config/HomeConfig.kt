@@ -1,0 +1,88 @@
+package org.arena.easyhome.core.config
+
+import kotlinx.serialization.Serializable
+import org.arena.easyhome.core.profile.Preset
+import org.arena.easyhome.core.profile.SpecOverrides
+import org.arena.easyhome.core.profile.SupportNeeds
+
+@Serializable
+enum class TileKind { CALL, CAMERA, PHOTOS, APP, SOS }
+
+/**
+ * One tile on the home screen.
+ * @param label empty means "use the translated default for this kind".
+ * @param photo a file name in the app's private storage. Never shared in setup links.
+ */
+@Serializable
+data class TileConfig(
+    val id: String,
+    val kind: TileKind,
+    val label: String = "",
+    val phone: String = "",
+    val packageName: String = "",
+    val photo: String = "",
+)
+
+@Serializable
+data class Contact(val name: String, val phone: String)
+
+@Serializable
+data class SosConfig(
+    val enabled: Boolean = true,
+    /** Everyone here gets a text; the first one is also called. */
+    val contacts: List<Contact> = emptyList(),
+    val sendLocation: Boolean = true,
+)
+
+/** One step of the day, shown as a numbered route on the home screen. */
+@Serializable
+data class PlanItem(
+    /** Minutes after midnight, 0..1439. */
+    val minuteOfDay: Int,
+    val label: String,
+    /** A single picture symbol (emoji), so no reading is needed. */
+    val symbol: String = "",
+)
+
+/** A carer-run A/B trial: the home screen alternates between layout A and B each day. */
+@Serializable
+data class TrialConfig(
+    val startEpochDay: Long,
+    val days: Int = 14,
+    val a: SpecOverrides = SpecOverrides(),
+    val b: SpecOverrides,
+)
+
+/** Everything a carer sets. Stored on the phone as JSON and shareable as a setup link. */
+@Serializable
+data class HomeConfig(
+    val schema: Int = SCHEMA,
+    val personName: String = "",
+    val preset: Preset = Preset.MEMORY,
+    val needs: SupportNeeds = SupportNeeds(),
+    /** BCP-47 tag such as "hi" or "kn"; empty follows the phone. */
+    val languageTag: String = "",
+    val use24h: Boolean = false,
+    val tiles: List<TileConfig> = defaultTiles(),
+    val sos: SosConfig = SosConfig(),
+    val dayPlan: List<PlanItem> = emptyList(),
+    /** Back does nothing on the home screen and attempts are counted. */
+    val blockBack: Boolean = true,
+    val keepScreenOn: Boolean = false,
+    val trial: TrialConfig? = null,
+    val setupDone: Boolean = false,
+) {
+    companion object {
+        const val SCHEMA = 1
+        const val MAX_TILES = 12
+        const val MAX_PLAN_ITEMS = 10
+        const val MAX_SOS_CONTACTS = 5
+
+        fun defaultTiles(): List<TileConfig> = listOf(
+            TileConfig(id = "call-1", kind = TileKind.CALL),
+            TileConfig(id = "photos", kind = TileKind.PHOTOS),
+            TileConfig(id = "camera", kind = TileKind.CAMERA),
+            TileConfig(id = "sos", kind = TileKind.SOS),
+        )
+    }
+}

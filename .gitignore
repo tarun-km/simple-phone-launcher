@@ -10,3 +10,9 @@
 .cxx/
 *.apk
 *.aab
+keystore.properties
+*.jks
+*.keystore
+/dist/
+
+/core/build/
