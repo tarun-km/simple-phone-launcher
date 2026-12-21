@@ -1,0 +1,153 @@
+package org.arena.easyhome.ui.home
+
+import android.view.HapticFeedbackConstants
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.arena.easyhome.MainActivity
+import org.arena.easyhome.R
+import org.arena.easyhome.core.config.PhoneNumbers
+import org.arena.easyhome.core.config.TileConfig
+import org.arena.easyhome.core.config.TileKind
+import org.arena.easyhome.core.metrics.EventType
+import org.arena.easyhome.core.profile.Activation
+import org.arena.easyhome.graph
+import org.arena.easyhome.platform.Intents
+import org.arena.easyhome.ui.Screen
+
+/**
+ * What happens when the person touches the home screen. All of the safety rules live here:
+ * repeat taps ignored, speak-before-open, hold-to-open, and every slip counted for the carer.
+ */
+class HomeController(private val activity: MainActivity) {
+    private val graph = activity.graph
+
+    var armedTile by mutableStateOf<String?>(null)
+        private set
+    /** Bumped on every action; the screen edge flashes for people who cannot hear the voice. */
+    var flashTick by mutableIntStateOf(0)
+        private set
+
+    private var armedAt = 0L
+    private var lastActionAt = 0L
+    var homeShownAt = System.currentTimeMillis()
+
+    private fun now() = System.currentTimeMillis()
+    private fun spec() = activity.currentSpec()
+    private fun speak(text: String) = graph.speaker.speak(text)
+
+    fun onPress(tile: TileConfig) {
+        graph.events.log(EventType.TILE_PRESS, tile.id)
+        val spec = spec()
+        // In hold mode the name is said while the ring fills, so the person knows what they are holding.
+        if (spec.speakLabels && (spec.activation == Activation.HOLD || tile.kind == TileKind.SOS)) {
+            speak(TileText.spoken(activity, tile))
+        }
+    }
+
+    fun onTap(tile: TileConfig) {
+        val spec = spec()
+        val now = now()
+        if (now - lastActionAt < spec.debounceMillis) {
+            graph.events.log(EventType.TAP_FILTERED, tile.id)
+            return
+        }
+        when (spec.activation) {
+            Activation.TAP -> activate(tile)
+            Activation.SPEAK_THEN_TAP ->
+                if (armedTile == tile.id && now - armedAt <= spec.confirmWindowMillis) activate(tile) else arm(tile)
+            Activation.HOLD -> Unit
+        }
+    }
+
+    private fun arm(tile: TileConfig) {
+        armedTile = tile.id
+        armedAt = now()
+        speak(TileText.spoken(activity, tile))
+        graph.events.log(EventType.LABEL_SPOKEN, tile.id)
+    }
+
+    fun onConfirmExpired(tileId: String) {
+        if (armedTile == tileId) {
+            armedTile = null
+            graph.events.log(EventType.CONFIRM_EXPIRED, tileId)
+        }
+    }
+
+    fun onHoldComplete(tile: TileConfig) {
+        if (now() - lastActionAt < spec().debounceMillis) {
+            graph.events.log(EventType.TAP_FILTERED, tile.id)
+            return
+        }
+        activate(tile)
+    }
+
+    fun onHoldCancelled(tile: TileConfig) {
+        graph.events.log(EventType.HOLD_CANCELLED, tile.id)
+    }
+
+    /** TalkBack double-tap: already a deliberate action, so it opens directly. */
+    fun onAccessibilityClick(tile: TileConfig) = activate(tile)
+
+    fun onDeadTap() {
+        graph.events.log(EventType.DEAD_TAP)
+        armedTile = null
+    }
+
+    fun clearArmed() {
+        armedTile = null
+    }
+
+    private fun activate(tile: TileConfig) {
+        val spec = spec()
+        lastActionAt = now()
+        armedTile = null
+        if (spec.visualFeedback) flashTick++
+        if (spec.hapticFeedback) activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        graph.events.log(EventType.TILE_OPEN, tile.id)
+        when (tile.kind) {
+            TileKind.CALL -> {
+                if (!PhoneNumbers.isDialable(tile.phone)) {
+                    tell(activity.getString(R.string.speak_no_number))
+                    return
+                }
+                graph.events.log(EventType.CALL_START, tile.id, now() - homeShownAt)
+                val name = TileText.label(activity, tile)
+                announceThen(activity.getString(R.string.speak_calling, name)) {
+                    if (!activity.launch(Intents.call(activity, tile.phone))) tell(activity.getString(R.string.speak_cannot_open))
+                }
+            }
+            TileKind.CAMERA -> if (!activity.launch(Intents.camera())) tell(activity.getString(R.string.speak_cannot_open))
+            TileKind.PHOTOS ->
+                if (graph.photos.album.value.isNotEmpty()) activity.go(Screen.Album)
+                else if (!activity.launch(Intents.gallery())) tell(activity.getString(R.string.speak_no_photos))
+            TileKind.APP -> if (!activity.launch(Intents.app(activity, tile.packageName))) tell(activity.getString(R.string.speak_cannot_open))
+            TileKind.SOS -> {
+                graph.events.log(EventType.SOS, tile.id)
+                activity.go(Screen.Sos)
+            }
+        }
+    }
+
+    private fun announceThen(text: String, action: () -> Unit) {
+        if (spec().speakLabels) {
+            speak(text)
+            activity.lifecycleScope.launch {
+                delay(900)
+                action()
+            }
+        } else {
+            action()
+        }
+    }
+
+    private fun tell(text: String) {
+        speak(text)
+        Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+    }
+}

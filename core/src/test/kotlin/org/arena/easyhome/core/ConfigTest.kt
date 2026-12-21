@@ -128,6 +128,19 @@ class ConfigTest {
     }
 
     @Test
+    fun specFollowsCarerChoicesThenTodaysTrialArm() {
+        val c = HomeConfig(
+            preset = Preset.SIMPLE,
+            custom = SpecOverrides(maxTiles = 4),
+            trial = TrialConfig(startEpochDay = 10, days = 2, b = SpecOverrides(layout = LayoutKind.LIST)),
+        )
+        assertEquals(LayoutKind.GRID, c.spec(10).layout)
+        assertEquals(LayoutKind.LIST, c.spec(11).layout)
+        assertEquals(4, c.spec(11).maxTiles)
+        assertEquals(LayoutKind.GRID, c.spec(12).layout)
+    }
+
+    @Test
     fun phoneNumbers() {
         assertEquals("+919845012345", PhoneNumbers.clean("+91 98450-12345"))
         assertTrue(PhoneNumbers.isDialable("112"))

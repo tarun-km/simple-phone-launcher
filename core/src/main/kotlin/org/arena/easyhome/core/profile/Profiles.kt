@@ -60,6 +60,13 @@ data class SpecOverrides(
     val activation: Activation? = null,
 ) {
     val isEmpty: Boolean get() = layout == null && maxTiles == null && activation == null
+
+    /** [other] wins wherever it sets a value. */
+    fun mergedWith(other: SpecOverrides?): SpecOverrides = if (other == null) this else SpecOverrides(
+        layout = other.layout ?: layout,
+        maxTiles = other.maxTiles ?: maxTiles,
+        activation = other.activation ?: activation,
+    )
 }
 
 /**

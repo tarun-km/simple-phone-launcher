@@ -1,9 +1,12 @@
 package org.arena.easyhome.core.config
 
 import kotlinx.serialization.Serializable
+import org.arena.easyhome.core.metrics.LayoutTrial
 import org.arena.easyhome.core.profile.Preset
 import org.arena.easyhome.core.profile.SpecOverrides
 import org.arena.easyhome.core.profile.SupportNeeds
+import org.arena.easyhome.core.profile.UiSpec
+import org.arena.easyhome.core.profile.UiSpecResolver
 
 @Serializable
 enum class TileKind { CALL, CAMERA, PHOTOS, APP, SOS }
@@ -60,6 +63,8 @@ data class HomeConfig(
     val personName: String = "",
     val preset: Preset = Preset.MEMORY,
     val needs: SupportNeeds = SupportNeeds(),
+    /** Carer's own layout choices on top of the preset (for example the winner of a trial). */
+    val custom: SpecOverrides = SpecOverrides(),
     /** BCP-47 tag such as "hi" or "kn"; empty follows the phone. */
     val languageTag: String = "",
     val use24h: Boolean = false,
@@ -72,6 +77,16 @@ data class HomeConfig(
     val trial: TrialConfig? = null,
     val setupDone: Boolean = false,
 ) {
+    /** The interface to draw today: preset, needs, carer choices, then today's trial arm. */
+    fun spec(epochDay: Long): UiSpec {
+        val arm = when (LayoutTrial.variantOn(trial, epochDay)) {
+            "A" -> trial?.a
+            "B" -> trial?.b
+            else -> null
+        }
+        return UiSpecResolver.resolve(preset, needs, custom.mergedWith(arm))
+    }
+
     companion object {
         const val SCHEMA = 1
         const val MAX_TILES = 12
