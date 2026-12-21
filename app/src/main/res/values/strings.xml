@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EasyHome</string>
+    <string name="tile_call">Call family</string>
+    <string name="tile_camera">Camera</string>
+    <string name="tile_photos">Photos</string>
+    <string name="tile_app">My app</string>
+    <string name="no_app_configured">No app chosen yet</string>
+</resources>
