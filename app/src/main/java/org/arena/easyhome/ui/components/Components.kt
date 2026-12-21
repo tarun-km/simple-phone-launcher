@@ -129,15 +129,16 @@ fun SkyArt(progress: Float?, phase: DayPhase, modifier: Modifier = Modifier) {
         if (progress != null) {
             val r = minOf(w, h) * 0.2f
             val cx = w * (0.2f + 0.6f * progress)
-            val cy = h * (0.72f - 0.42f * sin(PI * progress).toFloat())
+            val cy = h * (0.62f - 0.24f * sin(PI * progress).toFloat())
             val sun = Offset(cx, cy)
+            val glow = if (phase == DayPhase.EVENING && !c.isDark) Color(0xFFFF8A2B) else c.sun
             if (!c.isDark) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .75f), Color.Transparent), sun, r * 3.4f), r * 3.4f, sun)
             for (i in 0 until 12) {
                 val a = 2 * PI * i / 12
                 val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
-                drawLine(c.sun, sun + dir * (r * 1.42f), sun + dir * (r * 1.74f), r * 0.26f, StrokeCap.Round)
+                drawLine(glow, sun + dir * (r * 1.42f), sun + dir * (r * 1.74f), r * 0.26f, StrokeCap.Round)
             }
-            drawCircle(c.sun, r, sun)
+            drawCircle(glow, r, sun)
             if (phase == DayPhase.AFTERNOON && !c.isDark) {
                 cloud(Offset(cx - r * 1.5f, cy + r * 1.0f), r * 1.15f)
                 cloud(Offset(cx + r * 1.2f, cy + r * 1.35f), r * 0.8f)

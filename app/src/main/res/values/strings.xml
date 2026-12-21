@@ -43,17 +43,20 @@
 
     <!-- SOS -->
     <string name="sos_title">Getting help</string>
-    <string name="sos_working">Sending your help message…</string>
-    <string name="sos_sent">Help message sent to %1$d people</string>
-    <string name="sos_not_sent">Help message could not be sent</string>
-    <string name="sos_with_location">Your location was included</string>
-    <string name="sos_without_location">Location was not available</string>
+    <string name="sos_working">Finding you…</string>
+    <string name="sos_sending">Texting %1$s…</string>
+    <string name="sos_sent">Text sent to %1$s</string>
+    <string name="sos_not_sent">Text to %1$s did not go</string>
+    <string name="sos_with_location">They can see where you are</string>
+    <string name="sos_without_location">No location was sent</string>
     <string name="sos_calling">Calling %1$s</string>
-    <string name="sos_call_failed">The call could not start</string>
+    <string name="sos_call_failed">The call did not start</string>
+    <string name="sos_call_again">Call again</string>
     <string name="sos_no_contact">No help contact is set. Ask your carer.</string>
     <string name="sos_message">HELP: %1$s pressed the help button at %2$s. Where: %3$s</string>
     <string name="sos_someone">Someone</string>
     <string name="sos_no_location">location not available</string>
+    <string name="sos_old_location">last seen %1$d minutes ago at %2$s</string>
 
     <!-- Carer: shared -->
     <string name="back">Back</string>

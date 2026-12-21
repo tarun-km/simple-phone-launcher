@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -147,6 +148,8 @@ fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeCont
                 onHoldCancel = { holding = false; controller.onHoldCancelled(tile) },
             ),
     ) {
+        // Help keeps its words readable while the fill rises behind them.
+        if (isSos) HoldFill(progress.value, wide, Color.Black.copy(alpha = .38f))
         when (tile.kind) {
             TileKind.CALL -> {
                 val photo by produceState<ImageBitmap?>(null, tile.photo) { value = photos.load(tile.photo) }
@@ -176,13 +179,7 @@ fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeCont
             }
             TileKind.SOS -> SosTile(label, hint, spec, wide)
         }
-        if (progress.value > 0f) {
-            Box(
-                Modifier.align(if (wide) Alignment.CenterStart else Alignment.BottomCenter)
-                    .then(if (wide) Modifier.fillMaxHeight().fillMaxWidth(progress.value) else Modifier.fillMaxWidth().fillMaxHeight(progress.value))
-                    .background(if (isSos) Color.Black.copy(alpha = .38f) else c.accent.copy(alpha = .62f)),
-            )
-        }
+        if (!isSos) HoldFill(progress.value, wide, c.accent.copy(alpha = .62f))
         if (armed) {
             Row(
                 Modifier.align(if (wide) Alignment.CenterEnd else Alignment.TopCenter).padding(14.dp).clip(CircleShape).background(c.badge)
@@ -195,6 +192,16 @@ fun HomeTile(tile: TileConfig, spec: UiSpec, wide: Boolean, controller: HomeCont
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.HoldFill(progress: Float, wide: Boolean, color: Color) {
+    if (progress <= 0f) return
+    Box(
+        Modifier.align(if (wide) Alignment.CenterStart else Alignment.BottomCenter)
+            .then(if (wide) Modifier.fillMaxHeight().fillMaxWidth(progress) else Modifier.fillMaxWidth().fillMaxHeight(progress))
+            .background(color),
+    )
 }
 
 /** A photo that fills the tile (or a big picture when there is none), the name below, and a round action badge. */

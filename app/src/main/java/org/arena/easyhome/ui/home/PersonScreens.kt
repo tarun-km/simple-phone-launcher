@@ -2,6 +2,8 @@ package org.arena.easyhome.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
@@ -37,9 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,15 +50,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.arena.easyhome.R
+import org.arena.easyhome.core.config.Contact
 import org.arena.easyhome.data.PhotoStore
-import org.arena.easyhome.platform.SosOutcome
+import org.arena.easyhome.platform.SosProgress
+import org.arena.easyhome.platform.Step
+import org.arena.easyhome.ui.components.FitText
 import org.arena.easyhome.ui.theme.LocalEasyColors
 
 /**
@@ -119,7 +128,7 @@ fun AlbumScreen(photos: PhotoStore, onPhotoShown: () -> Unit, onHome: () -> Unit
 }
 
 @Composable
-private fun BigRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun BigRoundButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
@@ -134,61 +143,98 @@ private fun BigRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector
 }
 
 /**
- * Help is on its way. Calm, plain and honest: each step says whether it worked, so nobody
- * believes a message went out when it did not.
+ * Getting help. Calm, plain and honest: who is being called, and for each person whether the text
+ * really went out. Nobody should believe a message was sent when it was not.
  */
 @Composable
-fun SosScreen(helperName: String?, run: suspend () -> SosOutcome?, onHome: () -> Unit) {
+fun SosScreen(
+    contacts: List<Contact>, photoOf: (Contact) -> String, photos: PhotoStore,
+    progress: SosProgress, onCallAgain: (Contact) -> Unit, onHome: () -> Unit,
+) {
     val c = LocalEasyColors.current
-    var outcome by remember { mutableStateOf<SosOutcome?>(null) }
-    var done by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        outcome = run()
-        done = true
-    }
+    val first = contacts.firstOrNull()
     Column(
-        Modifier.fillMaxSize().background(c.danger).windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.fillMaxSize().background(c.danger).windowInsetsPadding(WindowInsets.safeDrawing).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(stringResource(R.string.sos_title), color = c.onDanger, fontSize = 44.sp, fontWeight = FontWeight.Bold)
-        if (!done) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(color = c.onDanger, modifier = Modifier.size(36.dp))
-                Spacer(Modifier.width(16.dp))
-                Text(stringResource(R.string.sos_working), color = c.onDanger, fontSize = 24.sp)
-            }
+        FitText(stringResource(R.string.sos_title), 42f, c.onDanger, Modifier.fillMaxWidth(), weight = FontWeight.Bold, align = TextAlign.Center)
+        if (first == null) {
+            Spacer(Modifier.weight(1f))
+            FitText(stringResource(R.string.sos_no_contact), 30f, c.onDanger, Modifier.fillMaxWidth(), lines = 4, align = TextAlign.Center)
+            Spacer(Modifier.weight(1f))
         } else {
-            val o = outcome
-            if (o == null || helperName == null) {
-                StatusLine(false, stringResource(R.string.sos_no_contact))
-            } else {
-                StatusLine(o.messagesSent > 0, if (o.messagesSent > 0) stringResource(R.string.sos_sent, o.messagesSent) else stringResource(R.string.sos_not_sent))
-                if (o.messagesSent > 0) StatusLine(o.hadLocation, stringResource(if (o.hadLocation) R.string.sos_with_location else R.string.sos_without_location))
-                StatusLine(o.calling, if (o.calling) stringResource(R.string.sos_calling, helperName) else stringResource(R.string.sos_call_failed))
+            val name = first.name.ifBlank { first.phone }
+            val photo by produceState<ImageBitmap?>(null, first) { value = photos.load(photoOf(first)) }
+            Box(Modifier.weight(1f).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                val p = photo
+                if (p != null) Image(p, null, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).clip(CircleShape).border(6.dp, c.onDanger, CircleShape), contentScale = ContentScale.Crop)
+                else Monogram(name, 150.dp)
             }
+            FitText(
+                stringResource(
+                    when (progress.call) {
+                        Step.WAITING -> R.string.sos_working
+                        Step.DONE -> R.string.sos_calling
+                        Step.FAILED -> R.string.sos_call_failed
+                    },
+                    name,
+                ),
+                32f, c.onDanger, Modifier.fillMaxWidth(), weight = FontWeight.Bold, align = TextAlign.Center,
+            )
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = if (c.isDark) .12f else .24f)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                contacts.forEachIndexed { i, contact ->
+                    val step = progress.texts.getOrElse(i) { Step.WAITING }
+                    StatusLine(
+                        step,
+                        stringResource(
+                            when (step) {
+                                Step.WAITING -> R.string.sos_sending
+                                Step.DONE -> R.string.sos_sent
+                                Step.FAILED -> R.string.sos_not_sent
+                            },
+                            contact.name.ifBlank { contact.phone },
+                        ),
+                    )
+                }
+                if (progress.location != Step.WAITING) {
+                    StatusLine(progress.location, stringResource(if (progress.location == Step.DONE) R.string.sos_with_location else R.string.sos_without_location))
+                }
+            }
+            WideButton(Icons.Filled.Call, stringResource(R.string.sos_call_again), c.onDanger, c.danger) { onCallAgain(first) }
         }
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onHome,
-            modifier = Modifier.fillMaxWidth().height(84.dp),
-            shape = RoundedCornerShape(42.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = c.onDanger, contentColor = c.danger),
-        ) {
-            Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.go_home), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        }
+        WideButton(Icons.Filled.Home, stringResource(R.string.go_home), Color.Transparent, c.onDanger, onHome)
     }
 }
 
 @Composable
-private fun StatusLine(ok: Boolean, text: String) {
+private fun WideButton(icon: ImageVector, text: String, background: Color, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(38.dp)).background(background).border(3.dp, LocalEasyColors.current.onDanger, RoundedCornerShape(38.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.width(12.dp))
+        FitText(text, 26f, tint, weight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StatusLine(step: Step, text: String) {
     val c = LocalEasyColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(c.onDanger), contentAlignment = Alignment.Center) {
-            Icon(if (ok) Icons.Filled.Check else Icons.Filled.Close, contentDescription = null, tint = c.danger, modifier = Modifier.size(26.dp))
+        Box(Modifier.size(32.dp).clip(CircleShape).background(if (step == Step.WAITING) Color.Transparent else c.onDanger), contentAlignment = Alignment.Center) {
+            when (step) {
+                Step.WAITING -> CircularProgressIndicator(color = c.onDanger, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                Step.DONE -> Icon(Icons.Filled.Check, null, tint = c.danger, modifier = Modifier.size(22.dp))
+                Step.FAILED -> Icon(Icons.Filled.Close, null, tint = c.danger, modifier = Modifier.size(22.dp))
+            }
         }
-        Spacer(Modifier.width(14.dp))
-        Text(text, color = c.onDanger, fontSize = 22.sp)
+        Spacer(Modifier.width(12.dp))
+        FitText(text, 21f, c.onDanger, Modifier.weight(1f))
     }
 }

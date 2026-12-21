@@ -1,9 +1,9 @@
 package org.arena.easyhome
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
@@ -24,15 +24,16 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.arena.easyhome.core.config.ConfigCodec
 import org.arena.easyhome.core.config.Contact
 import org.arena.easyhome.core.config.HomeConfig
@@ -44,9 +45,9 @@ import org.arena.easyhome.core.profile.UiSpec
 import org.arena.easyhome.core.sos.SosMessage
 import org.arena.easyhome.data.LocalePrefs
 import org.arena.easyhome.platform.Intents
-import org.arena.easyhome.platform.SosOutcome
+import org.arena.easyhome.platform.SosProgress
 import org.arena.easyhome.platform.SosRunner
-import org.arena.easyhome.platform.has
+import org.arena.easyhome.platform.Step
 import org.arena.easyhome.ui.CarerSection
 import org.arena.easyhome.ui.Screen
 import org.arena.easyhome.ui.carer.CarerScreen
@@ -213,6 +214,12 @@ class MainActivity : ComponentActivity() {
             openSetupLink(intent.dataString ?: "")
             return
         }
+        // Debug builds only: lets the screenshot script open a carer page directly.
+        val section = if (BuildConfig.DEBUG) intent.getStringExtra("section") else null
+        if (section != null) {
+            go(if (section == "SETUP") Screen.Setup(intent.getIntExtra("step", 0)) else Screen.Carer(CarerSection.valueOf(section)))
+            return
+        }
         // Pressing Home while EasyHome is open always comes back to the home screen.
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME) &&
             graph.config.current.setupDone && screen !is Screen.Setup && screen !is Screen.Home
@@ -254,8 +261,10 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         val now = System.currentTimeMillis()
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: false
-        // Screen off is not an exit; opening a tile or a carer dialog is not an exit.
-        if (screen == Screen.Home && !isChangingConfigurations && interactive && now - intentionalLeaveAt > 3_000) {
+        // Not exits: the screen turning off, a tile opening something, or the phone's own call screen
+        // (which can appear seconds after a tile is tapped, or on its own for an incoming call).
+        val callAudio = (getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL) != AudioManager.MODE_NORMAL
+        if (screen == Screen.Home && !isChangingConfigurations && interactive && !callAudio && now - intentionalLeaveAt > LEAVE_WINDOW_MS) {
             graph.events.log(EventType.EXIT_UNPLANNED)
         }
         stoppedAt = now
@@ -268,27 +277,51 @@ class MainActivity : ComponentActivity() {
                 .take(1).map { Contact(TileText.label(this, it), it.phone) }
         }
 
-    suspend fun runSos(): SosOutcome? {
+    /** Progress of the running SOS, or null. Kept here so it survives the dialler covering the screen. */
+    var sos by mutableStateOf<SosProgress?>(null)
+        private set
+    private var sosJob: Job? = null
+
+    fun startSos() {
         val config = graph.config.current
         val contacts = helpContacts(config)
-        if (contacts.isEmpty()) return null
-        val runner = SosRunner(this)
-        val location = if (config.sos.sendLocation) runner.locate() else null
-        val locale = resources.configuration.locales[0] ?: Locale.getDefault()
-        val time = LocalDateTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
-        val text = SosMessage.compose(
-            getString(R.string.sos_message),
-            config.personName.ifBlank { getString(R.string.sos_someone) },
-            time,
-            location,
-            getString(R.string.sos_no_location),
-        )
-        val (sent, failed) = withContext(Dispatchers.IO) { runner.sendTexts(contacts, text) }
-        val calling = launch(Intents.call(this, contacts.first().phone))
-        return SosOutcome(sent, failed, calling, location != null, has(Manifest.permission.SEND_SMS))
+        sosJob?.cancel()
+        sos = SosProgress(texts = contacts.map { Step.WAITING })
+        go(Screen.Sos)
+        if (contacts.isEmpty()) return
+        sosJob = lifecycleScope.launch {
+            val runner = SosRunner(this@MainActivity)
+            val place = if (config.sos.sendLocation) runner.locate() else null
+            sos = sos?.copy(location = if (place != null) Step.DONE else Step.FAILED)
+            val locale = resources.configuration.locales[0] ?: Locale.getDefault()
+            val text = SosMessage.compose(
+                getString(R.string.sos_message),
+                config.personName.ifBlank { getString(R.string.sos_someone) },
+                LocalDateTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
+                place,
+                getString(R.string.sos_no_location),
+                getString(R.string.sos_old_location),
+            )
+            contacts.forEachIndexed { i, contact ->
+                launch {
+                    val ok = runner.sendText(contact, text)
+                    sos = sos?.let { p -> p.copy(texts = p.texts.toMutableList().also { it[i] = if (ok) Step.DONE else Step.FAILED }) }
+                }
+            }
+            // The call does not wait for the texts to be confirmed.
+            callHelp(contacts.first())
+        }
+    }
+
+    fun callHelp(contact: Contact) {
+        val started = launch(Intents.call(this, contact.phone))
+        sos = sos?.copy(call = if (started) Step.DONE else Step.FAILED)
     }
 
     companion object {
+        /** A slow phone can take this long to bring another app to the front after a tap. */
+        const val LEAVE_WINDOW_MS = 10_000L
+
         /** Carer settings close themselves if the phone is left for two minutes. */
         const val CARER_TIMEOUT_MS = 2 * 60_000L
     }
@@ -331,8 +364,11 @@ fun Root(activity: MainActivity) {
         }
         Screen.Sos -> EasyHomeTheme(spec) {
             SosScreen(
-                helperName = activity.helpContacts(config).firstOrNull()?.let { it.name.ifBlank { it.phone } },
-                run = { activity.runSos() },
+                contacts = activity.helpContacts(config),
+                photoOf = { contact -> config.tiles.firstOrNull { it.phone == contact.phone }?.photo ?: "" },
+                photos = graph.photos,
+                progress = activity.sos ?: SosProgress(),
+                onCallAgain = { activity.callHelp(it) },
                 onHome = { activity.go(Screen.Home) },
             )
         }

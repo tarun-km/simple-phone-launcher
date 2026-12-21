@@ -146,7 +146,7 @@ class HomeController(private val activity: MainActivity) {
             TileKind.APP -> if (!activity.launch(Intents.app(activity, tile.packageName))) tell(activity.getString(R.string.speak_cannot_open))
             TileKind.SOS -> {
                 graph.events.log(EventType.SOS, tile.id)
-                activity.go(Screen.Sos)
+                activity.startSos()
             }
         }
     }

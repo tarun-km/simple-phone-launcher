@@ -2,14 +2,18 @@ package org.arena.easyhome.platform
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.ActivityManager
+import android.app.PendingIntent
 import android.app.admin.DeviceAdminReceiver
 import android.app.admin.DevicePolicyManager
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -17,17 +21,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
+import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.arena.easyhome.core.config.Contact
 import org.arena.easyhome.core.config.PhoneNumbers
 import org.arena.easyhome.core.sos.GeoPoint
+import org.arena.easyhome.core.sos.SosMessage
 
 fun Context.has(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -132,39 +139,65 @@ class Kiosk(private val context: Context) {
     }
 }
 
-data class SosOutcome(val messagesSent: Int, val messagesFailed: Int, val calling: Boolean, val hadLocation: Boolean, val smsAllowed: Boolean)
+enum class Step { WAITING, DONE, FAILED }
+
+/** What the SOS screen shows. Each part is only DONE once the phone or the network says so. */
+data class SosProgress(
+    val location: Step = Step.WAITING,
+    /** Per contact, in order. */
+    val texts: List<Step> = emptyList(),
+    val call: Step = Step.WAITING,
+)
 
 /**
- * The SOS sequence: get a location fix quickly if allowed, text every SOS contact, then call the
+ * The SOS sequence: a quick location fix if allowed, a text to every contact, then a call to the
  * first one. Each step can fail on its own and the screen says exactly which did.
  */
 class SosRunner(private val context: Context) {
 
-    suspend fun locate(timeoutMs: Long = 8_000): GeoPoint? {
+    suspend fun locate(timeoutMs: Long = 5_000): GeoPoint? {
         if (!context.has(Manifest.permission.ACCESS_FINE_LOCATION) && !context.has(Manifest.permission.ACCESS_COARSE_LOCATION)) return null
         val lm = context.getSystemService(LocationManager::class.java) ?: return null
-        val fresh = lastKnown(lm)?.takeIf { System.currentTimeMillis() - it.time < 5 * 60_000 }
-        if (fresh != null) return fresh.toPoint()
+        lastKnown(lm)?.takeIf { it.ageMinutes() < SosMessage.OLD_AFTER_MINUTES }?.let { return it.toPoint() }
         val current = withTimeoutOrNull(timeoutMs) { currentLocation(lm) }
-        return (current ?: lastKnown(lm))?.toPoint()
+        return (current ?: lastKnown(lm)?.takeIf { it.ageMinutes() < 24 * 60 })?.toPoint()
     }
 
-    fun sendTexts(contacts: List<Contact>, text: String): Pair<Int, Int> {
-        if (!context.has(Manifest.permission.SEND_SMS)) return 0 to contacts.size
+    /**
+     * Sends [text] to one contact and waits for the network to accept every part of it.
+     * "Handed to the phone" is not "sent": without signal the difference matters.
+     */
+    suspend fun sendText(contact: Contact, text: String): Boolean {
+        if (!context.has(Manifest.permission.SEND_SMS)) return false
         @Suppress("DEPRECATION")
-        val sms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
-            ?: return 0 to contacts.size
-        var sent = 0
-        var failed = 0
-        for (c in contacts) {
-            try {
-                sms.sendMultipartTextMessage(c.phone, null, sms.divideMessage(text), null, null)
-                sent++
-            } catch (e: Exception) {
-                failed++
+        val sms = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.getSystemService(SmsManager::class.java) else SmsManager.getDefault()) ?: return false
+        val action = "${context.packageName}.SMS_SENT.${UUID.randomUUID()}"
+        return withTimeoutOrNull(60_000) {
+            suspendCancellableCoroutine { cont ->
+                val parts = sms.divideMessage(text)
+                var left = parts.size
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(c: Context?, intent: Intent?) {
+                        if (resultCode != Activity.RESULT_OK) left = Int.MIN_VALUE else left--
+                        if (left <= 0) {
+                            runCatching { context.unregisterReceiver(this) }
+                            if (cont.isActive) cont.resume(left == 0)
+                        }
+                    }
+                }
+                ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+                cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+                val sent = ArrayList(parts.indices.map { i ->
+                    PendingIntent.getBroadcast(context, i, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+                })
+                try {
+                    sms.sendMultipartTextMessage(contact.phone, null, parts, sent, null)
+                } catch (e: Exception) {
+                    runCatching { context.unregisterReceiver(receiver) }
+                    if (cont.isActive) cont.resume(false)
+                }
             }
-        }
-        return sent to failed
+        } ?: false
     }
 
     @SuppressLint("MissingPermission")
@@ -209,5 +242,7 @@ class SosRunner(private val context: Context) {
         }
     }
 
-    private fun Location.toPoint() = GeoPoint(latitude, longitude, if (hasAccuracy()) accuracy else null)
+    private fun Location.ageMinutes(): Int = ((SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) / 60_000_000_000L).toInt()
+
+    private fun Location.toPoint() = GeoPoint(latitude, longitude, if (hasAccuracy()) accuracy else null, ageMinutes())
 }

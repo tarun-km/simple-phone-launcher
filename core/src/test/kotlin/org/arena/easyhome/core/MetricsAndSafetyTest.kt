@@ -167,6 +167,10 @@ class MetricsAndSafetyTest {
             SosMessage.compose(t, "Amma", "9:20", GeoPoint(12.9716, 77.5946), "No location"),
         )
         assertEquals("Amma needs help. 9:20. No location", SosMessage.compose(t, "Amma", "9:20", null, "No location"))
+        assertEquals(
+            "Amma needs help. 9:20. 40 min ago: https://maps.google.com/?q=12.97160,77.59460",
+            SosMessage.compose(t, "Amma", "9:20", GeoPoint(12.9716, 77.5946, ageMinutes = 40), "No location", "%1\$d min ago: %2\$s"),
+        )
         assertEquals(1, SosMessage.segmentsNeeded("short"))
         assertEquals(2, SosMessage.segmentsNeeded("मदद".repeat(30)))
     }
