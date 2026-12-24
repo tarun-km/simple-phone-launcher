@@ -8,7 +8,7 @@
 
 Free forever, 2 MB, Android 8 and later. No account, no ads, no internet permission: the app cannot send your data anywhere.
 
-> **Status: early release (0.2).** It works on an Android 16 emulator, but has not yet been tested on real low-end phones or with disabled people and their carers. Try it with the person beside you first, and [tell us what happened](https://github.com/tarun-km/simple-phone-launcher/issues). It is not an emergency service.
+> **Status: early release (0.2).** It works on an Android 16 emulator, but has not yet been tested on real low-end phones or with disabled people and their carers. Try it with the person beside you first, and [tell us what happened](https://www.linkedin.com/in/tarun-km). It is not an emergency service.
 
 ## One phone, five different people
 
@@ -173,7 +173,7 @@ Doro/Emporia need new hardware and iOS Assistive Access needs an iPhone; stock A
 | COG-033 Knowing today's date and time | Dementia clocks (paid hardware), digital calendar clocks | 2/5 | Free always-on 'today' display on a phone or old tablet |
 | COG-020 Overwhelming cluttered app interfaces | iOS Assistive Access, BIG Launcher, simple launchers | 2/5 | Free Android declutter mode with carer control |
 
-We only build where a real gap remains. If you know a free, working solution we missed, please open an issue: we would rather point people to it than duplicate it.
+We only build where a real gap remains. If you know a free, working solution we missed, please [tell us on LinkedIn](https://www.linkedin.com/in/tarun-km): we would rather point people to it than duplicate it.
 
 ## Problems this project solves
 
